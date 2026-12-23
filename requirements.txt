@@ -1,4 +1,6 @@
-# Tested with Python 3.12 on Linux x86-64. Only the assets command needs these.
+# Tested with Python 3.12 on Linux x86-64. Conversion dependencies for assets and build.
 numpy==2.3.5
 scipy==1.17.0
 Pillow==13.0.0
+# Optional Native music renderer, enabled by VER3_NATIVE.
+# Install separately with python3 -m pip install unicorn==2.1.4

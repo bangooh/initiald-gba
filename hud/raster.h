@@ -88,6 +88,12 @@ class HUD {
 public:
     explicit HUD(const string& stem):textures(stem),offsets(read(stem+"_pol.tbl")),
         geometry(inflateBank(stem+"_pol")){}
+    // Paint an authored screen layer without the meter's placement transform.
+    void drawLayer(Pixels& dst, unsigned id) const {
+        if (dst.size() != 640 * 480 || size_t(id) + 1 >= offsets.size() / 4)
+            throw runtime_error("Invalid full-screen layer");
+        draw(dst, id, 0, 0);
+    }
     void seconds(Pixels& dst,int sec)const{
         if(sec>=10)draw(dst,113+sec/10,.32f,-.32f);
         draw(dst,(sec<=5?124:113)+sec%10,sec>=10?.32f+.46f:.55f,-.32f);

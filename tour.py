@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import contextmanager
+from functools import partial
 import hashlib
 import json
 import os
@@ -14,6 +15,7 @@ import tempfile
 
 import chd
 import rom
+import stage_cache
 from disc import DiscError, open_disc
 
 HERE = Path(__file__).resolve().parent
@@ -28,7 +30,8 @@ DISC_FILES = {
     "INID.BIN": (235878400, "1ee6e0b809e0be3b1186f39ae65ef9889984cb041530ab23ec6a3c0302ac9701"),
     "NAOMIGD.BIN": (12288, "852ced2d3572cc3642911ff0774a60e4376f48fa59734028e2a0ab8bc22317a7"),
 }
-STAGES = ("graphics", "hud", "course", "tables", "extras", "audio", "sky")
+STAGES = ("graphics", "hud", "course", "tables", "extras", "audio", "sky",
+          "chassis", "landscape", "story", "packing")
 
 
 def digest(path):
@@ -159,27 +162,44 @@ def extract_plain(source, destination):
     return host
 
 
-def generate(host, output, link, info):
-    folder = output / "Tour"
-    folder.mkdir()
+def verify_native(native):
+    from packing.menus import verify_code
+    with tempfile.TemporaryDirectory(prefix=".source-check-") as tmp:
+        verify_code(native, Path(tmp))
+
+
+def generate(host, output, link, info, reuse=None):
+    identity = dict(image=info["sha256"], volume=info.get("volume", {}).get("sha256"),
+                    program=PROGRAM_SHA256, files=FILES_SHA256)
+    cache = stage_cache.Conversion(output, reuse, identity)
+    folder = cache.root
     env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", PYTHONOPTIMIZE="0")
     for stage in STAGES:
         args = [sys.executable, "-B", HERE / stage / "convert.py", host, folder]
         if stage == "hud":
             args += ["--scale-header", folder / "meters21" / "scale.h"]
-        subprocess.run(args, check=True, env=env, cwd=output)
-    # Audio intermediates are not linked until the shared score bank is present.
+        key = stage
+        if stage == "packing" and env.get("VER3_NATIVE"):
+            # Reuse only audio made with the exact, independently verified sequencer.
+            native = Path(env["VER3_NATIVE"]).resolve()
+            verify_native(native)
+            env["VER3_NATIVE"] = str(native)
+            key = "packing_native"
+        cache.run(key, partial(subprocess.run, args, check=True, env=env,
+                               cwd=output, stdout=sys.stderr))
+    # Always check the intermediate streams, even when the audio stage was reused.
     subprocess.run([sys.executable, "-B", HERE / "audio/verify.py", folder, "--strict"],
-                   check=True, env=env, cwd=output)
+                   check=True, env=env, cwd=output, stdout=sys.stderr)
+    write_json(output / "conversion.json", cache.data)
     state = rom.report(folder)
     sections = state["assets"]["files"]
     for row in sections:
         row["symbol"] = row.pop("name")
     report = dict(input=info, program_sha256=PROGRAM_SHA256, manifest_sha256=FILES_SHA256,
-                  file_count=COUNT, source_bytes=TOTAL, stages=STAGES, rom_built=False,
+                  file_count=COUNT, source_bytes=TOTAL, stages=list(cache.mode), rom_built=False,
                   counts=state["assets"]["counts"], sections=sections,
                   runtime_inputs=state["includes"], complete=rom.ready(state),
-                  audio_intermediates_verified=True)
+                  audio_intermediates_verified=True, stage_actions=cache.mode)
     if report["complete"] and link:
         report["link"] = rom.link(folder, output / "release")
         report["rom_built"] = True
@@ -190,7 +210,7 @@ def generate(host, output, link, info):
         "include_counts": state["includes"]["counts"]}
 
 
-def convert(source, output, link=False, verify=False):
+def convert(source, output, link=False, verify=False, reuse=None):
     if source.suffix.lower() in (".chd", ".gdi"):
         disc = inventory(source, output, verify)
         # Record only observed facts. A directory mismatch cannot identify the format.
@@ -224,7 +244,7 @@ def convert(source, output, link=False, verify=False):
     else:
         info = check_input(source, verify)
     host = extract_plain(source, output / "source")
-    return generate(host, output, link, info)
+    return generate(host, output, link, info, reuse)
 
 
 def main(argv=None):
@@ -236,14 +256,27 @@ def main(argv=None):
         cmd.add_argument("image", type=Path)
         if action != "inspect":
             cmd.add_argument("output", type=Path)
+        if action in ("assets", "build"):
+            cmd.add_argument("--reuse", type=Path, help="Read verified stages from an earlier output")
         cmd.add_argument("--verify-raw", action="store_true",
                          help="verify the entire logical CHD via libchdr")
     args = parser.parse_args(argv)
     try:
         if args.cmd == "doctor":
             _, versions = rom.tools()
+            native = os.environ.get("VER3_NATIVE")
+            if native:
+                from importlib.metadata import version, PackageNotFoundError
+                try:
+                    versions['unicorn'] = version('unicorn')
+                except PackageNotFoundError as exc:
+                    raise DiscError("Install unicorn 2.1.4 for Native audio") from exc
+                if versions['unicorn'] != '2.1.4':
+                    raise DiscError("Expected unicorn 2.1.4 for Native audio")
+                verify_native(Path(native).resolve())
             print(json.dumps(dict(toolchain=versions, sections=len(rom.manifest("r75.csv")),
-                                  runtime_inputs=len(rom.manifest("inputs.csv"))), indent=2))
+                                  runtime_inputs=len(rom.manifest("inputs.csv")),
+                                  native_audio=bool(native)), indent=2))
             return 0
         source = args.image.absolute()
         if not source.is_file():
@@ -251,11 +284,20 @@ def main(argv=None):
         if args.cmd == "inspect":
             result = inventory(source, verify=args.verify_raw)
         else:
+            previous = getattr(args, "reuse", None)
+            if previous is not None:
+                previous = previous.absolute()
+                if not previous.is_dir() or previous.is_symlink():
+                    raise DiscError("Choose a previous output directory without a symlink")
+                if args.output.resolve().is_relative_to(previous.resolve()):
+                    raise DiscError("Keep the previous output separate from the new output")
+            if args.output.resolve().is_relative_to(HERE):
+                raise DiscError("Use a private output directory outside the repository")
             with fresh(args.output) as work:
                 if args.cmd == "extract":
                     result = inventory(source, work, args.verify_raw)
                 else:
-                    result = convert(source, work, args.cmd == "build", args.verify_raw)
+                    result = convert(source, work, args.cmd == "build", args.verify_raw, previous)
         print(json.dumps(result, indent=2, ensure_ascii=False))
         if result.get("complete") is False:
             cause = result.get("reason", result["stop"])

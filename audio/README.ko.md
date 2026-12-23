@@ -31,4 +31,4 @@ Linux x86-64, FFmpeg 7.1.6, NumPy 2.3.5, SciPy 1.17.0에서 기존에 보관한 
 
 `--reference` 검증은 R75의 공유 rANS 표로 기준 패배·시간 초과 음악을 메모리에서 풀어 생성된 DPCM과 비교합니다. 효과음 3개까지 모두 일치했습니다. 검증기는 원본 프로젝트에 파일을 쓰지 않습니다.
 
-TYPE, SELECT, RESULT의 시퀀서와 DSP 렌더링, 이 3곡까지 포함해 만드는 공유 rANS 표, 최종 음악 및 대화 뱅크의 패킹이 남았습니다. 따라서 `audioBank.bin`, `cues24/data.bin`, `after.bin`은 아직 생성하지 않습니다. `--strict` 통과는 구현한 중간 데이터와 개별 뱅크에 대한 결과입니다.
+[최종 오디오 패킹](../packing/README.ko.md) 단계에서 TYPE, SELECT, RESULT를 렌더링하고 공유 rANS 표를 생성합니다. `audioBank.bin`과 `cues24/data.bin`을 함께 검증합니다. 대전 후 뱅크 `after.bin`은 아직 생성하지 않습니다. `audio/verify.py --strict`는 이 단계에 전달하는 중간 데이터와 개별 뱅크까지 검증합니다.
