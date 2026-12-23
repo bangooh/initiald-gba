@@ -14,7 +14,7 @@ ENGINE = HERE / 'engine'
 BASE = 0x08000000
 SIZE = 32 << 20
 TARGET = 'TR75RED6.gba'
-REFERENCE = 'e6e9e7c6062f01a9f65b5a368cdfadbd78e3e28ee3308c480b7627a0f1ef43e8'
+REFERENCE = 'b7f9b2cbdc33e488012d25d8476ab3aee57a0677ffcb2785d68aa482f9e613f5'
 ZIG_VERSION = '0.15.2'
 
 
@@ -123,6 +123,8 @@ def stage(data, work):
         to.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(data/path, to)
     require(ready(report(work)), 'Inputs changed during staging')
+    from plates import generate
+    generate(work / 'build')
     for p in sorted(ENGINE.rglob('*')):
         if not p.is_file():
             continue

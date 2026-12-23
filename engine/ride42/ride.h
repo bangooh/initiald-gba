@@ -2,6 +2,7 @@
 // No writes to the integrator, camera road transform, rivals or save data.
 #ifndef TOUR_RIDE42_H
 #define TOUR_RIDE42_H
+#include "../build/plate_names.h"
 extern const signed char surfaces42[256][3];
 extern const u16 columns42[35][53];
 extern const u8 strip42[];
@@ -120,11 +121,23 @@ static __attribute__((noinline)) int plan42(int model,int pose,int same,int redr
     const u8 *map=strip42+columns42[model][pose];
     int begin=*map&15,end=begin+(*map>>4);
     ++map;
+    // The plate spans two or three OBJ columns. Follow its centre as one
+    // piece. If the body seam would cut it, leave the entire plate on the
+    // lower side of the seam. Allow for tilt and two rows of travel.
+    const u8 *plate=platePos[model][pose];
+    int left=(plate[0]-8)>>3,right=(plate[0]+7)>>3;
+    int top=plate[1]-7;
+    const signed char *centre=surfaces42[map[(plate[0]>>3)-begin]];
+    int travel=ride42.p*centre[1]+ride42.r*centre[2];
+    int pin=0;
+    for(int col=left;col<=right;col++)
+        if(surfaces42[map[col-begin]][0]<top+16)pin=1;
     unsigned mask=same?ride42.active:0;
     for(int j=begin;j<=end;j++){
         int before=mask&(1u<<j)?ride42.shift[j]:0;
         const signed char *v=surfaces42[*map++];
-        int d=ride42.p*v[1]+ride42.r*v[2];
+        int inPlate=j>=left && j<=right;
+        int d=inPlate ? travel : ride42.p*v[1]+ride42.r*v[2];
         int after=clamp((d+8192)>>14,-2,2);
         // Hysteresis of 1/8 px around each pixel boundary.
         if(same && mag(d-before*16384)<10240)after=before;
@@ -132,8 +145,10 @@ static __attribute__((noinline)) int plan42(int model,int pose,int same,int redr
         if(before && same)shift42(j,ride42.cut[j],before,1);
         if(after)mask|=1u<<j;else mask&=~(1u<<j);
         ride42.shift[j]=after;
-        ride42.cut[j]=(u8)v[0];
-        if(!redraw && after)shift42(j,v[0],after,0);
+        int cut=v[0];
+        if(inPlate && pin && cut>top)cut=top;
+        ride42.cut[j]=(u8)cut;
+        if(!redraw && after)shift42(j,cut,after,0);
         changed|=before!=after;
     }
     ride42.active=mask;

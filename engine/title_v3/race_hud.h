@@ -165,6 +165,9 @@ static __attribute__((noinline)) void battlePanel(void){
 #define TOUR_PRECISION43 1
 #include "rankings.h"
 static void v3Begin(int slot,const char *name,int course,int personal,int modelBest){
+#ifdef ORIGINAL_CAMERA39
+    setDriverPlate(name, v3Tiles.glyph[0]);
+#endif
     meter.available[0]=readSplits28(5,course,meter.targets[0],comparison28);
     meter.available[1]=readSplits28(slot,personal,meter.targets[1],comparison28+1);
     dma(v3Tiles.right,rightTimes,sizeof(rightTimes));

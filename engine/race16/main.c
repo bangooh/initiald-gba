@@ -256,6 +256,7 @@ static FAST void layer(const u32 *src,int n){
 #endif
 #ifdef ORIGINAL_CAMERA39
 #include "../ride42/ride.h"
+#include "../player32/driver_plate.h"
 #include "../corner43/tire.h"
 #endif
 #ifdef PLAYER_SPLIT32
@@ -345,6 +346,9 @@ static FAST void prepareCar(void){
     unsigned id=playerPose20[drivingModel20][pose];
     bodySpans20(playerArt20+id,playerWords20+playerBank20[drivingModel20]);
     applyBody34(drivingModel20, pose, wheel, lights, (u8 *)0x03000000u);
+#ifdef ORIGINAL_CAMERA39
+    drawDriverPlate(drivingModel20,pose);
+#endif
     if(phase)apply44(drivingModel20,(u8*)0x03000000u,spin,phase,0);
 #ifdef ORIGINAL_CAMERA39
     if(after43)moveRims43(g43,after43,0);

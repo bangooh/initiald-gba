@@ -1,88 +1,56 @@
-# Initial D GBA Tour · v0.8.0
+# Initial D GBA Tour
 
-[English](README.md) · [릴리즈 노트](RELEASES.md) · [PC판 지정 커밋](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd)
+**Bangoo**가 *이니셜 D 아케이드 스테이지 Ver. 3*를 게임보이 어드밴스용으로 옮긴 비공식 팬 포팅 프로젝트입니다.
 
-현재 `main` 브랜치는 야간 리어뷰와 범퍼뷰에 **54° 부채꼴 헤드라이트**를 적용합니다. 타이틀 왼쪽 아래에는 `v 0.8.0`이 표시됩니다. [v0.8.0 태그](RELEASES.md)는 기존 조명과 ROM 해시를 유지합니다.
+[English](README.md) · [빌드 가이드](BUILDING.ko.md) · [조작법](#조작법) · [릴리스 노트](RELEASES.md)
 
-두 저장소에서 **TR75RED6.gba**를 재현합니다. 이 저장소는 GBA 엔진과 변환 코드를 제공하고, [Reimagined의 지정 커밋](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd)에서 PC판 코드와 자료를 읽습니다. 변환과 빌드는 사용자의 컴퓨터에서 실행됩니다. CHD, 별도 게임 프로그램, 기존 GBA ROM, 이전 변환 폴더는 필요하지 않습니다.
+![달빛이 비치는 고갯길과 차량 35대, 코스 9개, 레전드 대결 31개](docs/night-pass.svg)
 
-## 준비
+AE86을 타고 밤의 아키나를 내려가며 헤어핀 안쪽 도랑에 바퀴를 걸어 보세요. 미니맵을 물컵으로 바꾸면 코너를 돌 때마다 물이 출렁입니다.
 
-Linux x86-64에서 두 저장소의 소스를 준비합니다. 표의 버전으로 빌드를 검증했습니다.
+GBA에서 직접 실행되는 게임입니다. 7개 제조사의 차량 35대 중 한 대를 골라 색상과 변속 방식을 정하고, 튜닝 코스에 따라 성능을 높일 수 있습니다. 튜닝 내역과 대전 결과, 코스별 기록은 드라이버 카드에 남습니다.
 
-| 도구 | 검증 버전 |
+**`main`의 새 기능** · 야간 리어뷰와 범퍼뷰에 54° 부채꼴 헤드라이트를 적용했습니다. 리어뷰에서는 내 차 번호판에 드라이버 이름의 첫 세 글자가 표시됩니다. `BANGO`로 등록하면 번호판은 `BAN`입니다.
+
+## 게임 모드
+
+| 모드 | 즐기는 방법 |
 | --- | --- |
-| Python | 3.12 |
-| NumPy · SciPy · Pillow | [requirements.txt](requirements.txt) |
-| C · C++20 | GCC · G++ 14.2.0 |
-| FFmpeg | 7.1.6 |
-| Zig | 0.15.2 |
-| Arm GNU GCC · binutils | 14.2.1 · 2.44 |
+| 레전드 오브 더 스트리트 | 라이벌을 이기고 포인트를 모아 다음 대결을 여세요. 9개 코스에 31개 대결이 있습니다. |
+| 타임 어택 | 내 고스트와 기록을 겨뤄 보세요. 코스 선택에서 **L**로 프리런을 켜고 **위·아래**로 원하는 구간만 연습할 수 있습니다. |
+| 분타 챌린지 | 보유 포인트가 4,000 이상이면 입장할 수 있습니다. 코스마다 별을 최대 15개까지 모을 수 있고, 아키나에서 별 11개를 얻으면 다음 아키나 대결은 눈길에서 열립니다. |
+| 퀵 배틀 | 모드 선택에서 **R**을 누르면 금색 AE86과 대결합니다. |
+| 링크 배틀 | 모드 선택에서 **SELECT**를 눌러 GBA 링크 케이블로 2인 대전을 시작합니다. 1P가 코스와 주행 조건을 정합니다. |
 
-Git, Python 가상 환경, 호스트용 C/C++ 컴파일러와 zlib 개발 파일, FFmpeg, Zig와 Arm 도구를 설치합니다. `zig`, `arm-none-eabi-gcc`, `arm-none-eabi-nm`, `arm-none-eabi-size`를 PATH에서 찾을 수 있어야 합니다. Zig의 경로는 환경 변수 `ZIG`로 지정해도 됩니다. 대소문자를 구분하는 파일 시스템에서 실행하세요.
+**묘기, 우스이, 아카기, 아키나, 이로하자카, 핫포가하라, 쇼마루, 츠치사카, 아키나 스노우**를 양방향으로 달릴 수 있습니다. 타임 어택에서 핫포가하라와 아키나 스노우는 야간으로 고정됩니다.
 
-## 두 저장소로 빌드
+## 조작법
 
-비어 있는 작업 폴더에서 시작합니다. PC판 저장소는 필요한 폴더만 체크아웃합니다. 두 번째 저장소를 이미 전체 체크아웃했다면 같은 커밋의 루트를 입력으로 지정할 수 있습니다.
-
-```sh
-git clone --branch main --depth 1 https://github.com/bangooh/initiald-gba.git
-git clone --filter=blob:none --no-checkout \
-  https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined.git reimagined-pc
-git -C reimagined-pc sparse-checkout set --cone \
-  Native/src \
-  Native/vendor/lz4 \
-  Native/data/courses \
-  Native/data/original_assets \
-  Native/data/original_audio \
-  Native/data/original_course_lighting \
-  Native/data/original_frontend \
-  Native/data/original_models \
-  Native/data/original_physics \
-  Native/data/original_rival \
-  Native/data/original_tuning \
-  Assets/Resources/Challenger \
-  Assets/Scripts
-git -C reimagined-pc checkout --detach 3a5788319d0fbbef699b0913a80d0639711026fd
-
-cd initiald-gba
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install -r requirements.txt
-env -u VER3_NATIVE python3 -B tour.py doctor
-python3 -B build_pc.py ../reimagined-pc ../tour-r75
-```
-
-두 폴더를 이미 준비했다면 마지막 한 줄만 실행하면 됩니다. 첫 인수는 `Native`와 `Assets`가 있는 폴더이고, 두 번째는 두 저장소 밖에 새로 만들 출력 폴더입니다. 성공한 다음 아래 명령으로 ROM을 한 번 더 검사할 수 있습니다.
-
-```sh
-(cd ../tour-r75/release && sha256sum -c SHA256SUMS)
-```
-
-| 출력 | 내용 |
+| 주행 중 | 동작 |
 | --- | --- |
-| `release/TR75RED6.gba` | 33,554,432바이트, FLASH 128 KiB |
-| `release/tour.elf` | 같은 빌드의 심벌을 포함한 실행 파일 |
-| `release/SHA256SUMS` | 최종 ROM 검사용 해시 |
-| `verification.json` | PC 입력 묶음별 해시, 변환 단계, 링크 검사 결과 |
-| `Tour/` | 이 빌드에서 생성한 중간 파일 |
+| 좌·우 | 핸들 조작 |
+| A / B | 가속 / 브레이크 |
+| L / R | 수동은 기어 내리기 / 올리기. 자동은 **L**로 잠시 기어를 내립니다. |
+| SELECT | 리어뷰와 범퍼뷰 전환 |
+| START | 기본 설정에서 1인 주행 일시 정지와 재개. Quick Retire를 켜면 일부 모드에서 일시 정지가 꺼집니다. |
 
-**`main`에서 빌드한 ROM의 SHA-256**은 `e6e9e7c6062f01a9f65b5a368cdfadbd78e3e28ee3308c480b7627a0f1ef43e8`입니다.
+**Select Car**에서 **좌·우**로 차량을, **위·아래**로 색상을 바꿉니다. **Transmission** 또는 **Saved Data**에서 **L**을 누르면 튜닝 메뉴가 열립니다.
 
-## 검증 방식
+**물컵 켜기** · **Saved Data**에서 **위** 또는 **아래**를 눌러 **Card Options**를 엽니다. **Navigation**을 **Water Cup**으로 바꾸고 **A**를 눌러 저장하세요.
 
-1. [입력 검사](reimagined/verify.py)가 지정한 PC판의 경로와 내용 16,101개를 묶음별로 확인합니다. 체크아웃한 PC 소스를 호스트에서 컴파일하고 실행하므로, 검사에 통과한 소스만 사용하고 빌드 도중 두 폴더를 수정하지 마세요.
-2. 화면, 주행 및 메뉴 오디오, 대전 후 음악, 18개 코스 경로와 오브젝트, 물리와 상대차, 대사와 엔딩, 차량 그래픽을 순서대로 생성합니다. 스태프롤은 PC판에서 그린 원본 글자를 인식해 GBA 글꼴로 조판합니다.
-3. [링크 섹션 268개](r75.csv)와 [추가 입력 72개](inputs.csv)를 대조합니다. 세 섹션이 한 파일을 공유하므로 실제 파일 수는 338개입니다.
-4. 모든 항목이 일치하면 [ARM 빌드](rom.py)가 ROM 내부의 각 섹션, 메모리 범위, 저장 형식과 전체 SHA-256을 다시 검사합니다. 마지막 검사까지 통과해야 `release/`가 생성됩니다.
+## 빌드와 저장
 
-빌더는 두 소스 폴더 외부의 이전 게임 파일을 검색하지 않습니다. 출력과 원본 데이터는 개인 환경에 보관하세요. 이 저장소에는 원본 게임 파일, 변환한 그래픽·음원, 실행 ROM과 저장 파일을 넣지 않습니다.
+[한국어 빌드 가이드](BUILDING.ko.md)에 두 저장소를 준비하는 방법부터 빌드와 검증, 오류 해결까지 정리했습니다. 이 저장소에는 GBA 엔진과 변환 도구를 담았습니다. 원본 게임 자료와 실행 ROM은 배포하지 않습니다.
 
-## 문제가 발생할 때
+**128 KiB Flash**에 드라이버 프로필 5개를 저장할 수 있습니다. 최근 타임 어택 고스트 2개는 전원을 껐다 켠 뒤에도 불러올 수 있습니다. 버전을 바꾸기 전에 세이브를 백업하세요.
 
-- 입력 확인 단계에서 실패하면 PC판 커밋과 오류가 가리키는 폴더가 모두 체크아웃됐는지 확인하세요. Git LFS 포인터만 남아 있거나 파일 일부가 빠지면 검사가 실패합니다.
-- 기존 출력 경로를 덮어쓰지 않습니다. 실패한 실행의 기록을 보존하려면 새 이름을 지정하세요. 변환을 시작한 뒤에는 출력 폴더의 `verification.json`과 터미널 로그에서 중단 위치를 확인할 수 있습니다.
-- 메모리가 부족하면 다른 빌드를 종료하고 작업 폴더와 임시 폴더의 여유 공간을 확인하세요. 코스 오브젝트 변환기는 각 단계가 끝날 때마다 해당 프로세스를 종료해 메모리를 반환합니다.
-- 디스크 형식을 연구하는 기존 `tour.py` 명령과 시험 결과는 [GD 판독 기록](DISC.ko.md)에 정리했습니다. `doctor`의 `native_audio` 필드는 해당 디스크 경로의 선택 설정이며 두 저장소 빌드에는 영향을 주지 않습니다.
+## 크레딧
 
-게임 자료가 없는 환경에서는 `python3 -B -m unittest discover`로 입력 검증, 변환기 동작, 링크 차단과 출력 보호를 검사할 수 있습니다.
+- **GBA 이식** · Bangoo
+- **Special thanks** to Team MUPUNG
+- **Very special thanks** to Camilla and Marie Stella
+- 이식 과정에서 참고하고 빌드에 사용하는 PC 프로젝트를 만든 [distilledorion-sketch와 Reimagined 기여자](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined)에게 감사드립니다.
+
+SEGA, Nintendo 및 원작 권리자와 제휴 관계가 없는 독립 팬 프로젝트입니다. 원작의 그래픽과 음악, 상표에 대한 권리는 각 권리자에게 있습니다.
+
+문제를 제보할 때는 빌드 버전, 기기나 에뮬레이터, 차량, 코스, 시점과 재현 순서를 적어 주세요. 이슈와 PR에 ROM, 세이브, 원본 게임 파일을 첨부하지 마세요.

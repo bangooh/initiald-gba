@@ -1,116 +1,56 @@
-# Initial D GBA Tour · v0.8.0
+# Initial D GBA Tour
 
-[Download v0.8.0 source](https://github.com/bangooh/initiald-gba/releases/tag/v0.8.0) · [Release notes](RELEASES.md) · [Korean guide](README.ko.md)
+An unofficial fan port of *Initial D Arcade Stage Ver. 3* for the Game Boy Advance, built by **Bangoo**.
 
-Initial D GBA Tour is a Game Boy Advance port of *Initial D Arcade Stage Ver. 3*. Race on nine courses in both directions, switch between rear and bumper views, and save your times and ghosts to 128 KiB Flash.
+[한국어](README.ko.md) · [Build the game](BUILDING.md) · [Controls](#controls) · [Release notes](RELEASES.md)
 
-**Build the ROM locally from two repositories.** This repository provides the GBA engine and conversion tools. The [pinned Reimagined revision](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd) supplies the PC source and resources that the converter reads. You can start from these two checkouts without a CHD, a separate arcade executable, or an existing GBA ROM.
+![35 cars, 9 courses and 31 Legend battles on a moonlit mountain pass](docs/night-pass.svg)
 
-This source release contains no game assets or playable ROM. Keep the source game data, converted graphics and audio, ROMs, and save files out of Git.
+Take the AE86 down Akina at night. Try putting an inside wheel in the gutter through a hairpin, then swap the map for the water cup and see how smoothly you can take the next turn.
 
-## Build from `main`
+The game runs natively on the GBA. Pick one of 35 cars from seven makes, choose a paint color and transmission, and follow a tuning course. Your driver card keeps your upgrades, race results and course records.
 
-The current branch uses a **54° headlight fan** in both rear and bumper views at night. The [v0.8.0 tag](RELEASES.md) keeps the original beam and checksum.
+**New on `main`** · Night races use a wider 54° headlight beam in both views. In chase view, your rear plate shows the first three characters of your driver name. Enter `BANGO` and you'll see `BAN` on the car.
 
-### 1. Prepare the toolchain
+## Pick a race
 
-Use a case-sensitive filesystem on Linux x86-64. Install Git, Python with `venv` and `pip`, the zlib development headers, and the tools below. These are the versions used to verify this release.
-
-| Tool | Tested version |
+| Mode | How to play |
 | --- | --- |
-| Python | 3.12 |
-| NumPy, SciPy, Pillow | Pinned in [requirements.txt](requirements.txt) |
-| GCC and G++ with C++20 support | 14.2.0 |
-| FFmpeg | 7.1.6 |
-| Zig | 0.15.2 (exact version required) |
-| Arm GNU GCC and binutils | 14.2.1 and 2.44 |
+| Legend of the Street | Beat rivals to earn points and open new battles. There are 31 matchups across nine courses. |
+| Time Attack | Chase your ghost on a timed run. Press **L** at Select Course for Free Run, then use **Up / Down** to practice a single section. |
+| Bunta Challenge | Enter with at least 4,000 points. Earn up to 15 stars per course. Once you have 11 stars on Akina, your next race there moves to the snow. |
+| Quick Battle | Press **R** at Select Mode to race the gold AE86. |
+| Link Battle | Press **SELECT** at Select Mode for a two-player race over a GBA Link Cable. Player 1 sets the course and conditions. |
 
-Make sure `cc`, `c++`, `ffmpeg`, `arm-none-eabi-gcc`, `arm-none-eabi-nm`, and `arm-none-eabi-size` are on your `PATH`. Put `zig` on your `PATH` or set `ZIG` to the executable's full path.
+Drive both directions on **Myogi, Usui, Akagi, Akina, Irohazaka, Happogahara, Shomaru, Tsuchisaka** and **Akina Snow**. In Time Attack, Happogahara and Akina Snow are night runs.
 
-### 2. Get both repositories
+## Controls
 
-Start in an empty directory. The commands below check out the GBA `main` branch and only the parts of Reimagined needed for the build. If you already have a full checkout of Reimagined at the [same commit](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd), you can use it directly.
-
-```sh
-git clone --branch main --depth 1 https://github.com/bangooh/initiald-gba.git
-git clone --filter=blob:none --no-checkout \
-  https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined.git reimagined-pc
-git -C reimagined-pc sparse-checkout set --cone \
-  Native/src \
-  Native/vendor/lz4 \
-  Native/data/courses \
-  Native/data/original_assets \
-  Native/data/original_audio \
-  Native/data/original_course_lighting \
-  Native/data/original_frontend \
-  Native/data/original_models \
-  Native/data/original_physics \
-  Native/data/original_rival \
-  Native/data/original_tuning \
-  Assets/Resources/Challenger \
-  Assets/Scripts
-git -C reimagined-pc checkout --detach 3a5788319d0fbbef699b0913a80d0639711026fd
-```
-
-### 3. Convert the resources and build the ROM
-
-Run the following commands from the same directory. The optional `doctor` check reports the cross-compiler versions and manifest counts. A value of `false` for `native_audio` is expected here.
-
-```sh
-cd initiald-gba
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install -r requirements.txt
-env -u VER3_NATIVE python3 -B tour.py doctor
-python3 -B build_pc.py ../reimagined-pc ../tour-r75
-```
-
-Run Python without `-O` or `-OO`. The first argument to [build_pc.py](build_pc.py) is the Reimagined root containing `Native/` and `Assets/`. The second is a **new output directory outside both repositories**. The builder creates it and refuses to overwrite an existing directory. It compiles and runs code from the verified PC checkout, so leave both source trees unchanged during the build.
-
-### 4. Verify the ROM
-
-Your ROM is **`../tour-r75/release/TR75RED6.gba`**. From the `initiald-gba` directory, verify the file with the generated checksum.
-
-```sh
-(cd ../tour-r75/release && sha256sum -c SHA256SUMS)
-```
-
-The 32 MiB ROM built from `main` has the following SHA-256 digest.
-
-```text
-e6e9e7c6062f01a9f65b5a368cdfadbd78e3e28ee3308c480b7627a0f1ef43e8
-```
-
-The filename retains the R75 build name. Look for `v 0.8.0` in the lower-left corner of the title screen.
-
-## Build outputs
-
-| Path under `tour-r75/` | Contents |
+| During a race | Action |
 | --- | --- |
-| `release/TR75RED6.gba` | 33,554,432-byte GBA ROM |
-| `release/tour.elf` | ARM executable with debugging symbols |
-| `release/SHA256SUMS` | ROM checksum |
-| `verification.json` | Input hashes, conversion stages, and link checks |
-| `Tour/` | Intermediate files generated during conversion |
+| Left / Right | Steer |
+| A / B | Accelerate / brake |
+| L / R | Shift down / up in manual. Tap **L** for a temporary downshift in automatic. |
+| SELECT | Switch between chase and bumper views |
+| START | Pause or resume a solo race with Quick Retire off |
 
-## What the builder checks
+On **Select Car**, press **Left / Right** to change models and **Up / Down** to change paint. Press **L** on **Transmission** or **Saved Data** to see tuning options.
 
-1. [verify.py](reimagined/verify.py) checks the paths and contents of 16,101 files from the pinned PC revision.
-2. Seven conversion stages generate screens, audio, course geometry and objects, driving physics, rival data, dialogue, credits, and car graphics.
-3. The builder compares [268 ROM sections](r75.csv) and [72 additional inputs](inputs.csv) against their expected hashes. Three sections share a single file, so the build uses 338 distinct files.
-4. [rom.py](rom.py) links the ARM code, verifies the embedded sections, checks memory limits and the save type, and compares the complete ROM with the expected SHA-256. The `release/` directory appears only after all checks pass.
+**Water cup** · On **Saved Data**, press **Up** or **Down** to open **Card Options**. Set **Navigation** to **Water Cup** and press **A** to save.
 
-On the tagged v0.8.0 build, both views completed Akina downhill in mGBA 0.10.5. Each run restored its saved result and a 12,673-frame ghost after a cold boot. This release has yet to be tested on a physical cartridge.
+## Build and play
 
-## Troubleshooting
+Follow the [Linux build guide](BUILDING.md) to build locally from this repository and the specified revision of Reimagined. The guide covers setup, verification and troubleshooting. This repository contains the GBA engine and converters. Game assets and a playable ROM are not included.
 
-- **Input verification failed.** Check the Reimagined commit and the directory named in the error. Missing files, local edits, and unresolved Git LFS pointers can all cause a mismatch.
-- **Output directory already exists.** Choose a fresh path for the next build. This preserves the previous attempt’s verification report and intermediate files.
-- **Conversion stopped.** Check the terminal output and `verification.json` in the output directory. If the compiler ran out of memory, close other builds and check the available space in both the working and temporary directories.
-- **Using a GD image.** The separate disc inspection commands and their limitations are documented in the [GD research notes in Korean](DISC.ko.md).
+The game uses **128 KiB Flash** for five driver profiles. Two recent Time Attack ghosts can carry over between sessions. Back up your save before changing builds.
 
-To run the regression tests without game data, activate the virtual environment and run this command from the repository root.
+## Credits
 
-```sh
-python3 -B -m unittest discover
-```
+- **GBA port** by Bangoo
+- **Special thanks** to Team MUPUNG
+- **Very special thanks** to Camilla and Marie Stella
+- Thanks to [distilledorion-sketch and the Reimagined contributors](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined) for the PC project used as a reference and build input.
+
+This independent fan project has no affiliation with or endorsement from SEGA, Nintendo or the original rights holders. All original artwork, music and trademarks belong to their respective owners.
+
+For bug reports, include the build, device or emulator, car, course, view and steps to reproduce. Please keep ROMs, saves and extracted game files out of issues and pull requests.

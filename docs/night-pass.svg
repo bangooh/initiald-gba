@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 232" width="1200" height="232" role="img" aria-labelledby="title desc">
+  <title id="title">Initial D GBA Tour</title>
+  <desc id="desc">35 cars, 9 courses and 31 Legend battles. Two trails of red light wind down a moonlit mountain pass.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#101a3e"/><stop offset=".69" stop-color="#597ab6"/><stop offset="1" stop-color="#b094ad"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop stop-color="#080e21"/><stop offset=".37" stop-color="#0a1025"/><stop offset=".68" stop-color="#0a1025" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="0" x2="1">
+      <stop stop-color="#fb253d"/><stop offset=".7" stop-color="#ff6444"/><stop offset="1" stop-color="#ffb278"/>
+    </linearGradient>
+    <radialGradient id="haze">
+      <stop stop-color="#beeaff" stop-opacity=".6"/><stop offset="1" stop-color="#b9cbff" stop-opacity="0"/>
+    </radialGradient>
+    <path id="fir" d="M0 0h-9l5-9h-3l5-10h-3l6-15 6 15H4l5 10H6l5 9Z"/>
+    <g id="wood">
+      <use xlink:href="#fir"/><use xlink:href="#fir" transform="translate(10 0) scale(.8)"/>
+      <use xlink:href="#fir" transform="translate(23 0) scale(1.27)"/><use xlink:href="#fir" x="37"/>
+      <use xlink:href="#fir" transform="translate(49 1) scale(.63)"/>
+    </g>
+    <g id="lights" fill="none" stroke-linecap="round">
+      <path d="M710 246C723 204 923 194 1003 176S924 153 906 147 894 140 936 136"/>
+      <path d="M801 245C835 207 1014 194 1042 175S932 153 914 147 903 140 938 136"/>
+    </g>
+    <pattern id="town" width="71" height="12" patternUnits="userSpaceOnUse">
+      <path stroke="#ffce8b" stroke-width="2" d="M2 4h2m3 2h3m4-2h3m25 1h3m5 3h2m8 1h3"/>
+      <path stroke="#bbddff" stroke-width="2" d="M5 10h2m13-3h2m11-5h3m9 7h2m16-6h3"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1200v232H0z"/>
+  <circle cx="970" cy="56" r="116" fill="url(#haze)"/>
+  <circle cx="970" cy="56" r="26" fill="#ecf8ff"/>
+  <path stroke="#e3ebff" stroke-width="2" d="M623 27h2m48 16h2m112-21h2m65 29h2m30-33h2m38 20h2m130-14h2m69 10h2m39-23h2"/>
+  <path fill="#32497c" d="M507 138 705 62 748 75 798 59 835 69 877 92 908 86 959 95 976 89 1021 80 1042 82 1132 49 1200 35V232H507Z"/>
+  <path fill="#223464" d="M573 85 643 44 679 49 750 89 806 93 843 106 909 115 972 110 1045 94 1075 75 1168 58 1200 61V232H573Z"/>
+  <path fill="url(#town)" d="M816 112 872 119 939 116 1057 103 1022 137H829Z"/>
+  <path fill="#101d3f" d="M546 37 642 70 729 93 786 121 878 135 1012 126 1200 65V232H546Z"/>
+  <g fill="#0c162e">
+    <use xlink:href="#wood" transform="translate(713 111) rotate(14) scale(.84)"/>
+    <use xlink:href="#wood" transform="translate(749 122) rotate(10) scale(.74)"/>
+    <use xlink:href="#wood" transform="translate(790 128) rotate(9) scale(.55)"/>
+    <use xlink:href="#wood" transform="translate(819 132) rotate(5) scale(.43)"/>
+    <use xlink:href="#wood" transform="translate(959 132) rotate(-14) scale(.55)"/>
+    <use xlink:href="#wood" transform="translate(984 126) rotate(-12) scale(.74)"/>
+    <use xlink:href="#wood" transform="translate(1021 119) rotate(-13) scale(1.12)"/>
+    <use xlink:href="#wood" transform="translate(1073 105) rotate(-14) scale(1.75)"/>
+    <use xlink:href="#wood" transform="translate(1146 90) rotate(-12) scale(2.6)"/>
+    <path d="M492 52 647 84 764 120 879 136 946 133 1020 114 1200 69V232H492Z"/>
+  </g>
+  <path fill="#283555" d="M938 135C701 146 1026 160 899 173L474 216V232H1200V183C1200 151 833 151 953 135Z"/>
+  <path fill="#10182f" d="M853 152C993 172 826 165 505 184V149Z"/>
+  <g stroke="#adbfdf" fill="none">
+    <path d="M483 209C575 199 1000 175 921 163L800 150M966 135C875 149 1212 147 1207 182" stroke-width="3"/>
+    <path d="M924 146v5m26-3v5m42-1v6m51-3v6m71-1v8m70 4v10M875 157v5m-26 9v7m-100 1v9m-120 3v9" stroke-width="4"/>
+  </g>
+  <path d="M482 220C763 184 1184 171 809 150M964 136C874 154 1184 151 1175 181S1124 217 1097 236" fill="none" stroke="#d2dfff" stroke-width="2"/>
+  <path fill="none" stroke="#ffbf59" stroke-dasharray="23 13 13 10" stroke-width="3" d="M953 235C1265 142 743 164 928 136"/>
+  <use xlink:href="#lights" stroke="#f40035" stroke-width="22" opacity=".15"/>
+  <use xlink:href="#lights" stroke="#ff1535" stroke-width="10" opacity=".42"/>
+  <use xlink:href="#lights" stroke="url(#trail)" stroke-width="5"/>
+  <use xlink:href="#lights" stroke="#ffe1c0" stroke-width="1.6"/>
+  <path fill="url(#fade)" d="M0 0h1200v232H0z"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-weight="bold">
+    <g transform="translate(46 138) skewX(-11)" font-size="108" fill="#f7faff">
+      <text>35</text><text x="214">9</text><text x="378">31</text>
+    </g>
+    <g font-size="22" fill="#b9d9ff" letter-spacing="2.4">
+      <text x="50" y="178">CARS</text><text x="229" y="178">COURSES</text><text x="415" y="178">LEGEND BATTLES</text>
+    </g>
+  </g>
+  <path fill="#ff3b44" d="M216 57h7l-26 122h-7zm179 0h7l-26 122h-7z"/>
+</svg>
