@@ -1,0 +1,38 @@
+name: Update the v0.8.0 build guide link
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/readme-link.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  update-link:
+    if: github.repository == 'bangooh/initiald-gba' && github.event.before == '7776b083b01032a64786aaf07581e01f1588559f'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Change only the README link in the published notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/bangooh/initiald-gba/contents/RELEASES.md?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json' > notes.md
+          gh api repos/bangooh/initiald-gba/releases/494514266 > current.json
+          python3 - <<'PY'
+          import json, pathlib
+          release = json.loads(pathlib.Path("current.json").read_text())
+          if (release["tag_name"] != "v0.8.0" or release["draft"] or
+              release["target_commitish"] != "b60a8bfff99e71207968c96266fafc6955e985df"):
+              raise SystemExit("Unexpected release")
+          old = "https://github.com/bangooh/initiald-gba/blob/v0.8.0/README.md"
+          new = "https://github.com/bangooh/initiald-gba/blob/7776b083b01032a64786aaf07581e01f1588559f/README.md"
+          body = release["body"]
+          revised = body.replace(old, new)
+          if body.count(old) != 1 or revised.strip() != pathlib.Path("notes.md").read_text().strip():
+              raise SystemExit("Release notes changed concurrently")
+          pathlib.Path("payload.json").write_text(json.dumps({"body": revised}))
+          PY
+          gh api --method PATCH repos/bangooh/initiald-gba/releases/494514266 --input payload.json --silent
