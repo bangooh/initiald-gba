@@ -1,0 +1,4 @@
+# Tested with Python 3.12 on Linux x86-64. Only the assets command needs these.
+numpy==2.3.5
+scipy==1.17.0
+Pillow==13.0.0
