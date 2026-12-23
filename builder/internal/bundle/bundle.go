@@ -124,7 +124,7 @@ func (r release) pack(disc, rom, out string) error {
 }
 
 func (r release) restore(disc, pkg, out string) error {
-	data, err := readExact(pkg, headerLen+r.romLen+tagLen)
+	data, err := readExact(pkg, int64(headerLen+tagLen)+r.romLen)
 	if err != nil {
 		return fmt.Errorf("Check %s in the extracted folder. %w", FileName, err)
 	}
