@@ -13,7 +13,7 @@ import tempfile
 EXPECTED = {
     'graphics': 'ccc7d0547f9dc4c4fd8f1280254c3bc21ef5ae0c985531b4faeb94e1b95cd72d',
     'hud': '82025f2525aba5dbe875d0d6956867695abeac1db94bd9d4e97081d0a3a5f88c',
-    'course': '627d5171d7ec168437c32dac9880672d336da8989a51f9549f51f1bfa83d763b',
+    'course': 'f48b5b4d157c88937fa9275e0b59f9b4b1fca8ccfcbfbeb205a404a3535320d6',
     'tables': '318ea8ea16eb4fbed2f702d40f97f6229c2ead64925bc9c12e6b7bc237ed13f1',
     'extras': 'e4709de15055c6e912a50a9a18db26127fee7bf4fa34b6579b05b38ada4fdc21',
     'audio': 'c1f20fc42ab7642fc7856fb5d7635d4fda47276ae7d1d9b497bc370d4f9e2b7f',

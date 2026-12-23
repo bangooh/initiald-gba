@@ -8,7 +8,9 @@ Initial D GBA Tour is a Game Boy Advance port of *Initial D Arcade Stage Ver. 3*
 
 This source release contains no game assets or playable ROM. Keep the source game data, converted graphics and audio, ROMs, and save files out of Git.
 
-## Build v0.8.0
+## Build from `main`
+
+The current branch uses a **54° headlight fan** in both rear and bumper views at night. The [v0.8.0 tag](RELEASES.md) keeps the original beam and checksum.
 
 ### 1. Prepare the toolchain
 
@@ -27,10 +29,10 @@ Make sure `cc`, `c++`, `ffmpeg`, `arm-none-eabi-gcc`, `arm-none-eabi-nm`, and `a
 
 ### 2. Get both repositories
 
-Start in an empty directory. The commands below check out the GBA release and only the parts of Reimagined needed for the build. If you already have a full checkout of Reimagined at the [same commit](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd), you can use it directly.
+Start in an empty directory. The commands below check out the GBA `main` branch and only the parts of Reimagined needed for the build. If you already have a full checkout of Reimagined at the [same commit](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd), you can use it directly.
 
 ```sh
-git clone --branch v0.8.0 --depth 1 https://github.com/bangooh/initiald-gba.git
+git clone --branch main --depth 1 https://github.com/bangooh/initiald-gba.git
 git clone --filter=blob:none --no-checkout \
   https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined.git reimagined-pc
 git -C reimagined-pc sparse-checkout set --cone \
@@ -73,13 +75,13 @@ Your ROM is **`../tour-r75/release/TR75RED6.gba`**. From the `initiald-gba` dire
 (cd ../tour-r75/release && sha256sum -c SHA256SUMS)
 ```
 
-The 32 MiB v0.8.0 ROM has the following SHA-256 digest.
+The 32 MiB ROM built from `main` has the following SHA-256 digest.
 
 ```text
-0f5c8361720db585f0be54a4560e4898ea46366759cabbe7e246937534138bf8
+e6e9e7c6062f01a9f65b5a368cdfadbd78e3e28ee3308c480b7627a0f1ef43e8
 ```
 
-The filename retains the R75 build name. Look for `v 0.8.0` in the lower-left corner of the title screen. That label is the only change to the R75 ROM and accounts for the different checksum.
+The filename retains the R75 build name. Look for `v 0.8.0` in the lower-left corner of the title screen.
 
 ## Build outputs
 
@@ -98,7 +100,7 @@ The filename retains the R75 build name. Look for `v 0.8.0` in the lower-left co
 3. The builder compares [268 ROM sections](r75.csv) and [72 additional inputs](inputs.csv) against their expected hashes. Three sections share a single file, so the build uses 338 distinct files.
 4. [rom.py](rom.py) links the ARM code, verifies the embedded sections, checks memory limits and the save type, and compares the complete ROM with the expected SHA-256. The `release/` directory appears only after all checks pass.
 
-In mGBA 0.10.5, both views completed Akina downhill. Each run restored its saved result and a 12,673-frame ghost after a cold boot. This release has yet to be tested on a physical cartridge.
+On the tagged v0.8.0 build, both views completed Akina downhill in mGBA 0.10.5. Each run restored its saved result and a 12,673-frame ghost after a cold boot. This release has yet to be tested on a physical cartridge.
 
 ## Troubleshooting
 

@@ -6,7 +6,17 @@ profiles, and the other 16 rows of each screen block store the tiles
 themselves. An HBlank road window clips the two overlapping lamp lobes.
 """
 import numpy as np
-import navigation, struct
+import struct
+
+if __package__:
+    from . import navigation
+else:  # course/convert.py also runs as a standalone converter.
+    import navigation
+
+
+# Included angle of the fan in the road plane. The two lamp axes are 1.38 m apart.
+FAN_ANGLE_DEG = 54.0
+FAN_SLOPE = np.tan(np.radians(FAN_ANGLE_DEG / 2))
 
 
 def _field(x, d, yaw):
@@ -18,13 +28,17 @@ def _field(x, d, yaw):
     def smooth(t):
         t = np.clip(t, 0., 1.)
         return t*t*(3.-2.*t)
-    beam = .76+.086*np.clip(z, 0, 22)
-    lobe = (np.exp(-((across-.69)/beam)**2)+np.exp(-((across+.69)/beam)**2))
-    lobe /= np.maximum(2*np.exp(-(.69/beam)**2), 1+np.exp(-(1.38/beam)**2))
-    spill = smooth((3.5-np.abs(across))/1.18)
-    forward = smooth((z-1.5)/1.4)*smooth((21.5-z)/7.2)
-    shade = (.59+.41*lobe)*spill*forward
-    return np.rint(np.clip(shade*14.7, 0, 15)).astype('B')
+    # The pivot sits 1.6 m behind the nose. Widen the soft edge from there,
+    # retaining two bright spots near the car and a rounded far cutoff.
+    distance = np.maximum(z - 1.6, 0.)
+    beam = .51 + .132 * distance
+    lobe = np.exp(-((across - .69) / beam)**2) + np.exp(-((across + .69) / beam)**2)
+    lobe /= np.maximum(2 * np.exp(-(.69 / beam)**2), 1 + np.exp(-(1.38 / beam)**2))
+    edge = .96 + FAN_SLOPE * distance
+    spill = smooth((edge - np.abs(across)) / (.49 + .158 * distance))
+    far = smooth((21.5 - np.hypot(z, 1.65 * across)) / 7.1)
+    shade = (.51 + .49 * lobe) * spill * far * smooth((z - 1.5) / 1.4)
+    return np.rint(np.clip(15 * shade, 0, 15)).astype('B')
 
 
 def _pack(profiles, limit):
@@ -119,9 +133,16 @@ def headlights(build, intern):
         raise ValueError('Beam table round-trip failed')
     out = build/'s31'
     out.mkdir(exist_ok=True)
-    (out/'beamMap23.bin').write_bytes(refs[:len(bank)//8])
-    (out/'beamDict.bin').write_bytes(refs[len(bank)//8:])
-    (out/'beamWords31.bin').write_bytes(data)
+    # Preserve the R75 section offsets. Only the headlight banks may differ
+    # from v0.8.0, including when the packed dictionaries shrink.
+    for name, blob, capacity in (
+        ('beamMap23.bin', refs[:len(bank)//8], 66752),
+        ('beamDict.bin', refs[len(bank)//8:], 13900),
+        ('beamWords31.bin', data, 211480),
+    ):
+        if len(blob) > capacity:
+            raise ValueError(f'{name} exceeds its R75 slot by {len(blob) - capacity} bytes')
+        (out/name).write_bytes(blob.ljust(capacity, b'\0'))
 
 
 def seams(build):

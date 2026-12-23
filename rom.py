@@ -14,7 +14,7 @@ ENGINE = HERE / 'engine'
 BASE = 0x08000000
 SIZE = 32 << 20
 TARGET = 'TR75RED6.gba'
-REFERENCE = '0f5c8361720db585f0be54a4560e4898ea46366759cabbe7e246937534138bf8'
+REFERENCE = 'e6e9e7c6062f01a9f65b5a368cdfadbd78e3e28ee3308c480b7627a0f1ef43e8'
 ZIG_VERSION = '0.15.2'
 
 
@@ -225,7 +225,7 @@ def link(data, destination):
         elf = work/'build/tour.elf'
         image, used = cartridge(elf.read_bytes())
         info = inspect(work, image, used, compiler)
-        require(info['reference_match'], 'Build differs from v0.8.0: ' + info['rom_sha256'])
+        require(info['reference_match'], 'ROM checksum mismatch: ' + info['rom_sha256'])
         output = work/'release'
         output.mkdir()
         (output/TARGET).write_bytes(image)

@@ -2,7 +2,7 @@
 
 [English](README.md) · [릴리즈 노트](RELEASES.md) · [PC판 지정 커밋](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd)
 
-R75 기반의 첫 소스 릴리즈입니다. 타이틀 왼쪽 아래에 `v 0.8.0`을 표시합니다. 버전 표시가 추가되어 이전 R75와 ROM 해시가 다릅니다. 저장 형식과 게임 코드는 그대로 유지했습니다.
+현재 `main` 브랜치는 야간 리어뷰와 범퍼뷰에 **54° 부채꼴 헤드라이트**를 적용합니다. 타이틀 왼쪽 아래에는 `v 0.8.0`이 표시됩니다. [v0.8.0 태그](RELEASES.md)는 기존 조명과 ROM 해시를 유지합니다.
 
 두 저장소에서 **TR75RED6.gba**를 재현합니다. 이 저장소는 GBA 엔진과 변환 코드를 제공하고, [Reimagined의 지정 커밋](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd)에서 PC판 코드와 자료를 읽습니다. 변환과 빌드는 사용자의 컴퓨터에서 실행됩니다. CHD, 별도 게임 프로그램, 기존 GBA ROM, 이전 변환 폴더는 필요하지 않습니다.
 
@@ -26,7 +26,7 @@ Git, Python 가상 환경, 호스트용 C/C++ 컴파일러와 zlib 개발 파일
 비어 있는 작업 폴더에서 시작합니다. PC판 저장소는 필요한 폴더만 체크아웃합니다. 두 번째 저장소를 이미 전체 체크아웃했다면 같은 커밋의 루트를 입력으로 지정할 수 있습니다.
 
 ```sh
-git clone --branch v0.8.0 --depth 1 https://github.com/bangooh/initiald-gba.git
+git clone --branch main --depth 1 https://github.com/bangooh/initiald-gba.git
 git clone --filter=blob:none --no-checkout \
   https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined.git reimagined-pc
 git -C reimagined-pc sparse-checkout set --cone \
@@ -67,7 +67,7 @@ python3 -B build_pc.py ../reimagined-pc ../tour-r75
 | `verification.json` | PC 입력 묶음별 해시, 변환 단계, 링크 검사 결과 |
 | `Tour/` | 이 빌드에서 생성한 중간 파일 |
 
-**v0.8.0 ROM의 SHA-256**은 `0f5c8361720db585f0be54a4560e4898ea46366759cabbe7e246937534138bf8`입니다.
+**`main`에서 빌드한 ROM의 SHA-256**은 `e6e9e7c6062f01a9f65b5a368cdfadbd78e3e28ee3308c480b7627a0f1ef43e8`입니다.
 
 ## 검증 방식
 
