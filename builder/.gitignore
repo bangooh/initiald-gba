@@ -1,0 +1,5 @@
+*.tour
+*.app/
+dist/
+/builder
+/pack
