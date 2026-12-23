@@ -18,9 +18,11 @@ The utility reads the complete GD image locally. It checks the file and uses its
 
 ## Building the desktop tools
 
-Use Go 1.22 or later. There are no third-party Go dependencies. From this directory, run `make check` for tests with synthetic input and `make windows` for the Windows GUI. On a Mac with Xcode command line tools, `make macos` builds a universal app and checks its ad hoc signature. This local build has no Developer ID signature or notarization.
+Use Go 1.22 or later and Python 3.9 or later. There are no third-party Go dependencies. From this directory, run `make check` for tests with synthetic input and `make windows` for the Windows GUI. On a Mac with Xcode command line tools, `make macos` builds a universal app and checks its ad hoc signature. This local build has no Developer ID signature or notarization.
 
 The [source build guide](../BUILDING.md) covers a separate way to build the game. The ROM Builder utility needs the matching package for the exact release above. The original v0.8.0 tag and the earlier nameplate build have different hashes.
+
+Run `python3 desktop_check.py windows` on Windows with the Windows build in `dist/`. The macOS target calls the equivalent check automatically. Each check runs the tests and launches the desktop binary with an invalid input. It saves a record of the exact sources and binaries that passed. Keep `windows-check.json` and `macos-check.json` in `dist/` with the desktop builds for the packaging step. These records stay out of the end-user ZIP.
 
 ## Private release checks
 
@@ -30,4 +32,4 @@ Only the maintainer needs this step. Keep the original files and the output ZIP 
 python3 release_check.py /private/gds-0033.chd /private/verified.gba /private/InitialDRomBuilder-0.8.0.zip
 ```
 
-This checks a local round trip, rejects a modified package, checks for overwrites and verifies the ZIP contents. Test both native file pickers on their target systems before announcing a release. Never commit the package or use real game files in CI.
+This checks the source and binary hashes against both desktop test records, then checks a local round trip, rejects a modified package, checks for overwrites and verifies the ZIP contents. The round trip uses the actual desktop binary on Windows or macOS and a host build on Linux. Test both native file pickers on their target systems before announcing a release. Never commit the package or use real game files in CI.

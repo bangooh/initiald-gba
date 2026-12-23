@@ -11,11 +11,20 @@ import (
 
 const outputName = bundle.ROMName
 
+// Populated by the desktop build. Used for offline release checks only.
+var sourceID = "development"
+
 func init() {
 	runtime.LockOSThread()
 }
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "--check-build" {
+		if sourceID == "development" || sourceID != os.Args[2] {
+			os.Exit(2)
+		}
+		return
+	}
 	if len(os.Args) == 5 && os.Args[1] == "--restore" {
 		if err := bundle.Restore(os.Args[2], os.Args[3], os.Args[4]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
