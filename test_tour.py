@@ -57,6 +57,39 @@ class TourTests(unittest.TestCase):
         self.assertEqual((self.dest / "disc/HOSTFS/TEXT.BIN").read_bytes(), SAMPLE)
         self.assertEqual(json.loads((self.dest / "disc.json").read_text()), result)
 
+    def try_directories(self, names, valid):
+        gdi = self.root / "sample.gdi"
+        gdi.write_bytes(b"1\n1 0 4 2048 data.bin 0\n")
+        data = bytearray(image(names=names))
+        if valid:
+            struct.pack_into("<III", data, 24 * 2048 + 0x360, 0x500, 0x0c020000, 0x400000)
+        (self.root / "data.bin").write_bytes(data)
+        with patch("tour.TOTAL", len(SAMPLE)), patch("tour.extract_plain") as extract, \
+                patch("tour.generate") as generate, tour.fresh(self.dest) as output:
+            report = tour.convert(gdi, output, link=True)
+        extract.assert_not_called()
+        generate.assert_not_called()
+        self.assertEqual(report, json.loads((self.dest / "verification.json").read_bytes()))
+        self.assertEqual(report["stop"], "no_unique_readable_game_volume")
+        self.assertEqual(report["stopped_at"], "program_directory")
+        for key in ("program_hash_checked", "inner_filesystem_checked", "rom_built", "complete"):
+            self.assertIs(report[key], False)
+        self.assertFalse((self.dest / "release").exists())
+        return report
+
+    def test_directory_mismatch_stops_before_filesystem(self):
+        report = self.try_directories(("TEXT.BIN;1",), False)
+        self.assertEqual(report["reason"], "program_directory_not_recognized")
+        self.assertEqual(report["directory_checks"], [{"path": "HOSTFS/TEXT.BIN", "matches": False}])
+        self.assertEqual((self.dest / "disc/HOSTFS/TEXT.BIN").read_bytes(), SAMPLE)
+
+    def test_ambiguous_directory_does_not_choose_first(self):
+        report = self.try_directories(("A.BIN;1", "B.BIN;1"), True)
+        self.assertEqual(report["reason"], "multiple_program_directories")
+        self.assertEqual(report["directory_checks"], [
+            {"path": "HOSTFS/A.BIN", "matches": True},
+            {"path": "HOSTFS/B.BIN", "matches": True}])
+
     def test_layout_padding_and_loop(self):
         f = self.root / "disc.chd"
         header = bytearray(124)

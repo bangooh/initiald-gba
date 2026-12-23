@@ -74,6 +74,8 @@ class BuildTests(unittest.TestCase):
             result = tour.convert(self.parent/'test.chd', out, link=True)
             self.assertFalse(result['rom_built'])
             self.assertFalse(result['complete'])
+            self.assertEqual(result['reason'], 'no_member_large_enough')
+            self.assertEqual(result['directory_checks'], [])
             gen.assert_not_called()
         self.assertFalse((out/'release').exists())
         self.assertEqual(result, json.loads((out/'verification.json').read_text()))

@@ -121,11 +121,15 @@ def inventory(source, output=None, verify=False):
     return result
 
 
+def matches_program_directory(stream):
+    """Only identify the layout this reader supports. This is not a filesystem test."""
+    stream.seek(0x360)
+    return stream.read(12) == struct.pack("<III", 0x500, 0x0c020000, 0x00400000)
+
+
 def extract_program(source, destination):
     with source.open("rb") as f:
-        f.seek(0x360)
-        header = f.read(12)
-        if header != struct.pack("<III", 0x500, 0x0c020000, 0x00400000):
+        if not matches_program_directory(f):
             raise DiscError("Readable GDS-0033 program directory not present")
         f.seek(0x500)
         program = f.read(0x400000)
@@ -189,21 +193,30 @@ def generate(host, output, link, info):
 def convert(source, output, link=False, verify=False):
     if source.suffix.lower() in (".chd", ".gdi"):
         disc = inventory(source, output, verify)
-        # Accept a readable game volume only when the standard program directory is present.
-        # Keep an opaque ISO member unchanged. There is no lookup in other directories.
+        # Record only observed facts. A directory mismatch cannot identify the format.
         candidates = []
+        checked = []
         for entry in disc["files"]:
             if entry["size"] < TOTAL:
                 continue
             member = output / "disc" / entry["path"]
             with member.open("rb") as f:
-                f.seek(0x360)
-                if f.read(12) == struct.pack("<III", 0x500, 0x0c020000, 0x00400000):
-                    candidates.append(member)
+                matches = matches_program_directory(f)
+            checked.append(dict(path=entry["path"], matches=matches))
+            if matches:
+                candidates.append(member)
         if len(candidates) != 1:
+            if not checked:
+                reason = "no_member_large_enough"
+            elif not candidates:
+                reason = "program_directory_not_recognized"
+            else:
+                reason = "multiple_program_directories"
             result = dict(input=disc["input"], disc_files=disc["file_count"],
                           stop="no_unique_readable_game_volume", stages=[], complete=False,
-                          rom_built=False, file_count=0)
+                          rom_built=False, file_count=0, reason=reason,
+                          stopped_at="program_directory", directory_checks=checked,
+                          program_hash_checked=False, inner_filesystem_checked=False)
             write_json(output / "verification.json", result)
             return result
         source = candidates[0]
@@ -245,7 +258,8 @@ def main(argv=None):
                     result = convert(source, work, args.cmd == "build", args.verify_raw)
         print(json.dumps(result, indent=2, ensure_ascii=False))
         if result.get("complete") is False:
-            print(result["stop"] + ". See verification.json. No ROM written.", file=sys.stderr)
+            cause = result.get("reason", result["stop"])
+            print(cause + ". See verification.json. No ROM written.", file=sys.stderr)
             return 2
         return 0
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
