@@ -82,6 +82,11 @@ def song(blob, victory, decode, encode, fir=None):
     pcm = execute([decode], blob[64:])
     require(len(pcm) == 4*size, 'short SPSD decode')
     x = np.frombuffer(pcm, '<i2').reshape(2, size).mean(0)
+    return song_pcm(x, rate, start, victory, encode, fir)
+
+
+def song_pcm(x, rate, start, victory, encode, fir=None):
+    size = len(x)
     # Snap both sections independently to 44-sample packets so loop seeks stay exact.
     if rate == 22050:
         require(fir is not None, 'SPSD music requires four-lane resampling')
@@ -150,7 +155,10 @@ def streams(root, work):
 
 
 def sound_effects(root):
-    sources = effects.extract(root)
+    return pack_effects(effects.extract(root))
+
+
+def pack_effects(sources):
     items = ['change', 'confirm', 'back', 'result_count', 'count', 'go', 'refill',
              'impact', 'impact_body', 'impact_alt', 'skid', 'skid_alt']
     items += [f'engine_0_{i}' for i in range(1, 6)] + [f'engine_1_{i}' for i in range(6)]

@@ -11,8 +11,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from course.mesh import unpack
 
 
+def collision(base, code, rev):
+    if hasattr(base, 'collision'):
+        return base.collision(code, rev)
+    return unpack(base/'binary'/f'{code}_colli_{rev}.bin.nz')
+
+
 def mesh(host, courses, rev):
-    coll=unpack(host/'binary'/f'k_df_colli_{rev}.bin.nz')
+    coll=collision(host,'k_df',rev)
     h=np.frombuffer(coll,'<u4',count=12).astype(int)
     assert tuple(h[:2])==(0x52434c31,1)
     t=np.frombuffer(coll,'<i2',count=h[6]*8,offset=h[7]).reshape(-1,8).astype(int)
@@ -158,7 +164,7 @@ def road(base,courses,rev):
         assert abs(t)<1e-6
         return round(m*4096),round(across*4096)*(1 if rev else -1)
     # original_data.cpp::originalCollisionFile deliberately reverses k_tu.
-    raw=unpack(base/'binary'/f'k_tu_colli_{1-rev}.bin.nz')
+    raw=collision(base,'k_tu',1-rev)
     h=unpack_from('<12I',raw)
     assert h[:2]==(0x52434c31,1)
     triangles=[]

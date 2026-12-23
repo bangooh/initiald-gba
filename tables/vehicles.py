@@ -158,7 +158,11 @@ def c(array):return '{'+','.join(map(str,array))+'}'
 def table(f,d,arr):
     print('static const '+d+'={',file=f);print(',\n'.join(map(str,arr)),file=f);print('};',file=f)
 def shop(root,out):
-    models,text=rows(root)
+    write_shop(rows(root), out)
+
+
+def write_shop(decoded, out):
+    models,text=decoded
     names={};basic=[];upgrades=[];optional=[];indices=[];courses=[]
     def name(addr):return names.setdefault(cname(text[addr]),len(names))
     for idx,(packs,extra,perf) in enumerate(models):

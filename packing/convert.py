@@ -40,6 +40,11 @@ def ending_gain(driver):
     require(digest(driver) == menus.DRIVER, 'Unexpected AICA driver')
     # Stream master 64 leaves the original 7-bit level index unchanged.
     attenuation = driver[0x7eb0:0x7f30]
+    return gain_header(attenuation)
+
+
+def gain_header(attenuation):
+    require(len(attenuation) == 128, 'Incorrect number of gain steps')
     gains = [0 if v == 0 else int(32768 * 2**(-(255-v)/16)) for v in attenuation]
     full = gains[-1]
     scaled = [(v*32768 + full//2)//full for v in gains]
@@ -123,6 +128,13 @@ def pack_score(raw, tables):
 
 
 def additional(host, folder, packed):
+    program = (host.parent.parent/'idas3_main_0C020000.bin').read_bytes()
+    pattern = struct.unpack_from('<3H', program, 0x2dbb14)
+    return additional_banks(folder, packed, pattern,
+                            lambda n: Bank(host/'sound/pack'/f'PACK{n}.bin.nz'))
+
+
+def additional_banks(folder, packed, pattern, load_bank):
     tables = []
     for i in range(7):
         words = struct.unpack_from('<2048I', packed, 8192*i)
@@ -135,14 +147,12 @@ def additional(host, folder, packed):
         data.extend(pack_score(dpcm, tables))
     start = len(data)
     for number, cue in ((25, 0), (22, 7), (21, 14)):
-        pcm = dry(Bank(host/'sound/pack'/f'PACK{number}.bin.nz'), number-20, cue)
+        pcm = dry(load_bank(number), number-20, cue)
         length = len(resample(pcm, 44100))
         samples.append((start, length, 0))
         start += length
     data.extend((folder/'cues24.pcm').read_bytes())
     require(start == len(data), 'Incorrect effect sizes')
-    program = (host.parent.parent/'idas3_main_0C020000.bin').read_bytes()
-    pattern = struct.unpack_from('<3H', program, 0x2dbb14)
     header = ('// Converted from supplied SPSD and A9 sequences by generate.py.\n'
               'enum { M_LOSE24=16,M_TIMEUP24,S_RELEASE24=64,S_BACKFIRE24,S_NOTICE24 };\n'
               'extern const u32 cues24Bank[];\n'

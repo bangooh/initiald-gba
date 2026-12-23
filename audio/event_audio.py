@@ -53,6 +53,10 @@ def render(root, resample, level, encode, stinger):
     def bank(number):
         return Bank(root/'sound/pack'/f'PACK{number}.bin.nz')
 
+    return render_banks(bank, resample, level, encode, stinger)
+
+
+def render_banks(bank, resample, level, encode, stinger):
     def fade(x, rms, cap):
         y = level(resample(x, 44100), rms, cap)
         y[:16] *= np.linspace(0, 1, 16)

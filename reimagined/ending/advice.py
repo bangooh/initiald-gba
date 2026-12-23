@@ -1,0 +1,108 @@
+"""Resample the coaching and difficulty panels using the PC assets."""
+from hashlib import sha256
+import io
+import json
+import re
+import struct
+
+import numpy as np
+from PIL import Image
+
+def table(f,ctype,name,values):
+    f.write(f'static const {ctype} {name}[]={{\n')
+    for i in range(0,len(values),32):
+        f.write('    '+','.join(map(str,values[i:i+32]))+',\n')
+    f.write('};\n')
+
+def generate(native, f):
+    file=(native/"src/original_time_attack_analysis_tables.inc").read_text()
+    tel=(native/"src/original_time_attack_telemetry_data.h").read_text()
+    lines=[re.findall('"([^"]*)"',ln)[1:] for ln in file.splitlines() if ln.lstrip().startswith('{0x') and '"' in ln]
+    assert len(lines)==17 and all(len(r)==3 for r in lines)
+    for field in ('circuitText','mountainText'):
+        lines.append(re.findall('"([^"]*)"',file.split(field+'{')[1].split('};')[0]))
+    assert list(map(len,lines[-2:]))==[3,4]
+    f.write('// Generated from the supplied English HLecture bank and collision thresholds.\n')
+    table(f,'char *const','adviceLines24',[json.dumps(s) for row in lines for s in row])
+    for field,out in [('sectionCounts','sections24'),('sixSpeed','speeds24')]:
+        table(f,'unsigned char',out,file.split(field+'{')[1].split('};')[0].split(','))
+    tests=[int(n,16) for n in re.findall('0x([0-9a-f]+)u',file.split('thresholds{{')[1].split('}};')[0])]
+    assert len(tests)==63
+    table(f,'unsigned','limits24',[hex(t)+'u' for t in tests])
+    thresh=re.findall(r'^\{(0x[0-9a-f]+u),\{',tel,flags=re.M)
+    assert len(thresh)==9
+    table(f,'unsigned','threshold24',thresh)
+    texture=(native/'data/original_assets/time_attack/lecture/textures/textures.idastex').read_bytes()
+    offset=16
+    for n in range(7):
+        idx,w,h,size=struct.unpack_from('<4I',texture,offset);offset+=16
+        assert n==idx and w*h*4==size
+        raw=texture[offset:offset+size];offset+=size
+    assert (w,h)==(256,512)
+    portrait=Image.frombytes('RGBA',(w,h),raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    portrait=portrait.crop((33,75,153,211)).resize((34,38),Image.Resampling.LANCZOS)
+    pixels=np.asarray(portrait,dtype='uint16')
+    packed=np.where(pixels[:,:,3]<120,0,0x8000|(pixels[:,:,0]>>3)|(pixels[:,:,1]>>3)<<5|(pixels[:,:,2]>>3)<<10)
+    table(f,'unsigned short','coach24',packed.ravel())
+
+
+def selectors(menu,battle):
+    first = list(map(int, re.search(r'firstEnemy\{([\d,]+)\}', battle)[1].split(',')))
+    overrides = {(int(c), int(k)): int(e) for c, k, e in
+                 re.findall(r'if\(course==(\d+)&&choice==(\d+)\)return (\d+);', battle)}
+    rows = re.findall(r'\{0x[0-9a-f]+u,0x[0-9a-f]+u,0x([0-9a-f]+)u,\{\{(.*?)\}\}\},', menu, re.S)
+    assert len(rows) == len(first) == 9
+    result = {}
+    for course, (count, body) in enumerate(rows):
+        faces = re.findall(r'\{\{0x3([0-9a-f]{4})u,', body)
+        assert len(faces) == int(count, 16)
+        for choice, selector in enumerate(faces):
+            enemy = overrides.get((course, choice), first[course] + choice)
+            assert enemy not in result
+            result[enemy] = int(selector, 16)
+    assert set(result) == set(range(31))
+    return result
+
+
+def sprite(native,k,size):
+    bank='v3sK02rival' if k else 'v3sK00rivalface'
+    d=native/'data/original_assets/menus/v3'/bank
+    batch=json.loads((d/'manifest.json').read_bytes())['chunks'][k]['batches'][0]
+    meta=json.loads((d/'textures/manifest.json').read_bytes())['textures'][batch['primary_texture_index']]
+    raw=(d/'textures'/meta['file']).read_bytes()
+    im=Image.open(io.BytesIO(raw)).convert('RGBA')
+    assert sha256(im.tobytes()).hexdigest()==meta['rgba_sha256']
+    uv=[vertex['uv'] for vertex in batch['vertices']]
+    xs=[round(u*im.width) for u,v in uv];ys=[round(-v*im.height) for u,v in uv]
+    icon=im.transpose(Image.Transpose.FLIP_TOP_BOTTOM).crop((min(xs),min(ys),max(xs),max(ys)))
+    return icon.resize(size,Image.Resampling.LANCZOS)
+
+def emit(out,name,im):
+    w,h=im.size
+    out.write('static const unsigned short %s[%d]={\n'%(name,w*h))
+    for y in range(h):
+        row=[]
+        for x in range(w):
+            r,g,b,a=im.getpixel((x,y))
+            if a<72 or (name=='star28' and max(r,g,b)<48):px=32768
+            else:px=sum(((c*31+127)//255)<<(i*5) for i,c in enumerate((r,g,b)))
+            row.append(str(px))
+        out.write('    '+','.join(row)+',\n')
+    out.write('};\n')
+
+def build(native, output):
+    with (output/'advice24/data24.h').open('w') as f:
+        generate(native, f)
+    menu = (native/'src/original_legend_menu.cpp').read_text()
+    battle = (native/'src/original_battle_profile.cpp').read_text()
+    roster = selectors(menu,battle)
+    d={int(i,16):int(n,16) for i,n in re.findall(r'\{\{0x3([0-9a-f]{4})u,0x([0-9a-f]+)u,',menu)}
+    stars=[d[roster[i]] for i in range(31)]
+    assert len(d)==31 and min(stars)==1 and max(stars)==10
+    with (output/'select28/data28.h').open('w') as out:
+        out.write('// Generated by generate28.py. Export selectors, indexed by enemy ID.\n')
+        out.write('static const unsigned char difficulty28[31]={'+','.join(map(str,stars))+'};\n')
+        emit(out,'star28',sprite(native,42,(9,9)))
+        emit(out,'locked28',sprite(native,0,(16,21)))
+        emit(out,'once28',sprite(native,44,(16,21)))
+        emit(out,'twice28',sprite(native,45,(16,21)))

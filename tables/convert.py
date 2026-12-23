@@ -5,15 +5,22 @@ import struct
 import sys
 
 import numpy as np
-import vehicles
-import rivals
-import contact
+if __package__:
+    from . import vehicles, rivals, contact
+else:
+    import vehicles
+    import rivals
+    import contact
 
 
 def build(program, output):
     if hashlib.sha256(program).hexdigest() != (
             'efda831f1212db54cc2e4ba53424fe390f91b2daabb07e93c1e389c3736d0335'):
         raise ValueError("Unknown GDS-0033 program")
+    race_tables(program, output)
+
+
+def race_tables(program, output):
     low = struct.unpack_from('<18f', program, 0x25230c)
     high = struct.unpack_from('<18f', program, 0x252354)
     rows = []

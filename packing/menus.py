@@ -107,20 +107,27 @@ def menu_audio(folder, encoder):
                     'Expected 44.1 kHz stereo PCM16')
             pcm = np.frombuffer(wav.readframes(wav.getnframes()), '<i2').reshape(-1, 2).mean(1)
         start = info['loop_start']
-        require(0 < start < info['loop_end'] == len(pcm), 'Invalid rendered loop')
-        blob = execute([kernel], struct.pack('<I', len(pcm)) + coefficients + pcm.astype('<f4').tobytes())
-        y = np.frombuffer(blob, '<f4').astype(float)
-        cycles, tail = divmod(len(pcm), 1225)
-        length = (cycles-1)*438 + len(resample(np.zeros(1225+tail), hz))
-        require(len(y) in (length, length+1), 'Unexpected menu resampling length')
-        y = y[:length]
-        # Round the introduction and repeating sections independently.
-        first = round(start*RATE/hz/44)
-        count = first + round((len(pcm)-start)*RATE/hz/44)
-        mid = start*RATE/hz
-        grid = np.concatenate((np.linspace(0, mid, first*44, endpoint=False),
-                               np.linspace(mid, len(y), (count-first)*44, endpoint=False)))
-        samples = level(np.interp(grid, np.arange(len(y)), y), 22, 85)
-        data = execute([encoder], np.rint(samples*16).astype('<i2').tobytes())
-        require(len(data) == 24*count, 'Short DPCM sequence')
-        yield data, count, first
+        require(info['loop_end'] == len(pcm), 'Invalid menu loop end')
+        yield encode_pcm(pcm, start, kernel, coefficients, encoder)
+
+
+def encode_pcm(pcm, start, kernel, coefficients, encoder):
+    """Encode a 44.1 kHz cue, preserving the independent intro and loop spans."""
+    hz = 44100
+    require(0 < start < len(pcm), 'Invalid rendered loop')
+    blob = execute([kernel], struct.pack('<I', len(pcm)) + coefficients + pcm.astype('<f4').tobytes())
+    y = np.frombuffer(blob, '<f4').astype(float)
+    cycles, tail = divmod(len(pcm), 1225)
+    length = (cycles-1)*438 + len(resample(np.zeros(1225+tail), hz))
+    require(len(y) in (length, length+1), 'Unexpected menu resampling length')
+    y = y[:length]
+    # Round the introduction and repeating sections independently.
+    first = round(start*RATE/hz/44)
+    count = first + round((len(pcm)-start)*RATE/hz/44)
+    mid = start*RATE/hz
+    grid = np.concatenate((np.linspace(0, mid, first*44, endpoint=False),
+                           np.linspace(mid, len(y), (count-first)*44, endpoint=False)))
+    samples = level(np.interp(grid, np.arange(len(y)), y), 22, 85)
+    data = execute([encoder], np.rint(samples*16).astype('<i2').tobytes())
+    require(len(data) == 24*count, 'Short DPCM sequence')
+    return data, count, first

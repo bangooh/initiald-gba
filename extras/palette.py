@@ -15,13 +15,22 @@ def _shades(strip):
     if len(rgb)<=15:
         return strip
     tones=rgb.astype('i')
-    distance=((tones[:,None]-tones[None])**2).sum(axis=2)
     keep=[count.argmax()]
     # Temper the influence of area, so even a single bright light can win.
     weights=count**.75
-    while len(keep)<15:
-        keep.append((distance[:,keep].min(axis=1)*weights).argmax())
-    closest=rgb[keep][distance[:,keep].argmin(axis=1)]
+    # Only the selected colours are ever queried. Retain the first colour
+    # on a tie, exactly as argmin on the ordered palette would do.
+    closest=np.full(len(rgb),keep[0],dtype=int)
+    minimum=np.full(len(rgb),3*255**2+1,dtype='i')
+    while True:
+        d=((tones-tones[keep[-1]])**2).sum(axis=1)
+        closer=d<minimum
+        closest[closer]=keep[-1]
+        minimum[closer]=d[closer]
+        if len(keep)==15:
+            break
+        keep.append((minimum*weights).argmax())
+    closest=rgb[closest]
     return Image.fromarray(closest[index].reshape(pixels.shape))
 
 

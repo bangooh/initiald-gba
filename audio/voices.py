@@ -87,9 +87,30 @@ def generate(root, meta):
         require(0 <= address - base <= len(image)-4, 'engine program pointer')
         return u32(image, address-base)
 
+    def family_source(family):
+        curve = word(0x0c2fba84 + family*4) - base
+        curves = [struct.unpack_from('<4i3f', image, curve+i*28) for i in range(4)]
+        maximum, = struct.unpack_from('<f', image, 0x23cd08 + 24*family)
+        require(1200 < maximum <= 20000, 'invalid maximum RPM')
+        descriptor = word(0x0c2fb3d4 + family*4)
+        limits, channels = [], []
+        for i in range(2):
+            ptr = descriptor + 24*i
+            name_at = word(ptr) - base
+            match = re.match(rb'PACK([0-9]{1,2})\.bin\x00', image[name_at:name_at+16])
+            require(match is not None, 'engine bank name')
+            param = word(ptr + 4)
+            channels.append((int(match[1]), word(param) & 255))
+            limits.append(word(param+20))
+        return curves, maximum, limits, channels
+
+    return voice_map(meta, pitch, family_source, lambda p: Bank(root/'sound/pack'/f'PACK{p}.bin.nz'))
+
+
+def voice_map(meta, pitch, family_source, load_bank):
     @lru_cache(None)
     def program(pack, instrument):
-        bank = Bank(root/'sound/pack'/f'PACK{pack}.bin.nz')
+        bank = load_bank(pack)
         d = bank.data
         pos = u32(d, 0x28)
         table = pos + 4 + 128*bool(u32(d, pos))
@@ -116,21 +137,8 @@ def generate(root, meta):
 
     @lru_cache(None)
     def family_data(family):
-        curve = word(0x0c2fba84 + family*4) - base
-        curves = [struct.unpack_from('<4i3f', image, curve+i*28) for i in range(4)]
-        maximum, = struct.unpack_from('<f', image, 0x23cd08 + 24*family)
-        require(1200 < maximum <= 20000, 'invalid maximum RPM')
-        descriptor = word(0x0c2fb3d4 + family*4)
-        limits, channels = [], []
-        for i in range(2):
-            ptr = descriptor + 24*i
-            name_at = word(ptr) - base
-            match = re.match(rb'PACK([0-9]{1,2})\.bin\x00', image[name_at:name_at+16])
-            require(match is not None, 'engine bank name')
-            param = word(ptr + 4)
-            channels.append(program(int(match[1]), word(param) & 255))
-            limits.append(word(param+20))
-        return curves, maximum, limits, channels
+        curves, maximum, limits, pairs = family_source(family)
+        return curves, maximum, limits, [program(*pair) for pair in pairs]
 
     rows, index = profiles()
     tones, gains, curves = {}, {}, {}
@@ -179,15 +187,21 @@ def generate(root, meta):
 
 def boost(root):
     """Generate the GBA turbo channel and its half-rate PCM from PACK10."""
-    from scipy.signal import resample
-
     original = (root.parent.parent/'idas3_main_0C020000.bin').read_bytes()
     driver = (root/'binary/AICADRV.bin').read_bytes()
     bank = Bank(root/'sound/pack/PACK10.bin.nz')
+    pitch_table = [u16(driver, 0x80b4 + 4*i) for i in range(384)]
+    instrument = u32(original, 0x23d37c) & 255
+    maxima = [struct.unpack_from('<f', original, 0x23cd08+24*i)[0] for i in range(36)]
+    return boost_channel(bank, instrument, pitch_table, maxima)
+
+
+def boost_channel(bank, instrument, pitch_table, maxima):
+    from scipy.signal import resample
+
     d = bank.data
     pos = u32(d, 0x28)
     velocities = pos + 4 + 128*bool(u32(d, pos))
-    instrument = u32(original, 0x23d37c) & 255
     require(instrument <= u32(d, bank.ics), 'auxiliary instrument')
     layer = bank.ics + u32(d, bank.ics + 4 + instrument*4)
     require(d[layer] == 0, 'expected a single auxiliary layer')
@@ -199,7 +213,7 @@ def boost(root):
 
     modes = []
     for family, tuning, active in profiles()[0]:
-        rpm, = struct.unpack_from('<f', original, 0x23cd08+24*family)
+        rpm = maxima[family]
         threshold = 800+(int(rpm)-1200)//20
         modes.append(4*threshold+(0, 1, 1, 2, 3)[tuning] if active else 0)
 
@@ -217,7 +231,7 @@ def boost(root):
             require(0 <= value < 128, 'invalid auxiliary velocity')
             gain = d[velocities+value]
             pitch = min(6143, max(0, curve_value(d, layer, 4, note)))
-            multiplier = 1024 | u16(driver, 0x80b4+4*(pitch%384))
+            multiplier = 1024 | pitch_table[pitch%384]
             octave = pitch//384 - 8
             hz = multiplier << octave if octave >= 0 else multiplier >> -octave
             step = round(16384*hz/1024*44100*.5*1064/16777216)

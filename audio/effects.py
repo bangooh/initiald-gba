@@ -31,6 +31,18 @@ class Bank:
         decoder = zlib.decompressobj()
         d = self.data = decoder.decompress(archive[32:], size + 1)
         require(decoder.eof and len(d) == size, "DTPK decompression failed")
+        self.read_table()
+
+    @classmethod
+    def from_dtpk(cls, path):
+        bank = cls.__new__(cls)
+        bank.path = path
+        bank.data = path.read_bytes()
+        bank.read_table()
+        return bank
+
+    def read_table(self):
+        d, path = self.data, self.path
         require(d[:4] == b"DTPK" and u32(d, 8) == len(d), str(path))
         self.seq, self.pb, self.ics, _, self.st = struct.unpack_from("<5I", d, 0x2c)
 
@@ -125,6 +137,12 @@ def engine_layers(root, image, write):
     driver = (root / "binary" / "AICADRV.bin").read_bytes()
     pitch_table = [u16(driver, 0x80b4 + j*4) for j in range(384)]
 
+    bank = Bank(root / "sound" / "pack" / "PACK4.bin.nz")
+    programs = [word(param) & 255 for param in params]
+    stock_layers(write, curves, max_rpm, limits, programs, pitch_table, bank)
+
+
+def stock_layers(write, curves, max_rpm, limits, programs, pitch_table, bank):
     def evaluate(i, x):
         scale, mode, _, _, a, b, c = curves[i]
         return int(scale * (a + b*x + c * (0, x*x, x*x*x, math.sqrt(x))[mode]))
@@ -137,10 +155,9 @@ def engine_layers(root, image, write):
             key = 2
         return max(2, 255 if key >= limits[channel] else key)
 
-    bank = Bank(root / "sound" / "pack" / "PACK4.bin.nz")
     d = bank.data
     for channel in range(2):
-        program = word(params[channel]) & 255
+        program = programs[channel]
         require(program == channel and program <= u32(d, bank.ics),
                 "unexpected AE86 engine assignment")
         pos = bank.ics + u32(d, bank.ics + 4 + program*4)
@@ -175,6 +192,12 @@ def extract(root):
     base = root / "sound" / "pack"
     image = (root.parent.parent / "idas3_main_0C020000.bin").read_bytes()
     require(len(image) == 4194304, "wrong program size")
+    commands = [u32(image, 0x2fec7c + 12*i) for i in range(2)]
+    return effect_sources(root, lambda pack: Bank(base / f"PACK{pack}.bin.nz"), commands,
+                          lambda write: engine_layers(root, image, write))
+
+
+def effect_sources(root, load_bank, commands, add_layers):
     files = {}
 
     def write(name, pcm, rate, bank, **meta):
@@ -187,7 +210,7 @@ def extract(root):
         (22, {2:"impact",1:"impact_body",4:"impact_alt"}),
         (24, {2:"count",3:"go",1:"refill"}),
     ):
-        bank = Bank(base / f"PACK{pack}.bin.nz")
+        bank = load_bank(pack)
         for cue,name in cues.items():
             events = bank.sequence(pack-20, cue)
             require(len(events)==1 and events[0][0]==0, "expected a one-shot")
@@ -198,10 +221,9 @@ def extract(root):
 
     # Dry asphalt variants. At native 22050 Hz each 44-frame sequencer tick
     # is exactly 22 samples. All playback IDs are distinct in both cues.
-    skid = Bank(base / "PACK23.bin.nz")
-    # Twelve-byte race sound command records in the GDS-0033 program.
+    skid = load_bank(23)
     for cue, name in enumerate(("skid", "skid_alt")):
-        command = u32(image, 0x2fec7c + 12 * cue)
+        command = commands[cue]
         require(command & 65535 == 0x3a9, "skid command")
         track = []
         records = []
@@ -219,11 +241,15 @@ def extract(root):
         data = struct.pack("<%dh"%len(track), *(round(x/scale) for x in track))
         write(name, data, 22050, skid, cue=cue, events=records, gain=scale)
 
-    engine_layers(root, image, write)
+    add_layers(write)
     return files
 
 
 def engine_samples(root):
+    return engine_pcm(lambda pack: Bank(root / "sound" / "pack" / f"PACK{pack}.bin.nz"))
+
+
+def engine_pcm(load_bank):
     """Build R30 compact PCM with the slot order referenced by the R22 mixer."""
     # First/last slot per original bank. PACK11 was added after the R21 slots
     # and shares PCM with other banks. Keep silent slots to preserve indices.
@@ -234,7 +260,7 @@ def engine_samples(root):
     output = bytearray()
     loops, cache, meta = [], {}, {}
     for pack, start, stop in ranges:
-        bank = Bank(root / "sound" / "pack" / f"PACK{pack}.bin.nz")
+        bank = load_bank(pack)
         for index in range(start, stop + 1):
             if pack in (8,11) and index == 7:
                 continue

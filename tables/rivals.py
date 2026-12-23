@@ -12,7 +12,10 @@ CODES = ('ez','nm','ag','df','vh','ir','sh','tu','as')
 
 def markers(host, program, index, alternate=False):
     code = CODES[index//2] + 'io'[index%2]
-    raw = (host/'binary'/f'PATH_{code}_{int(alternate)}.bin').read_bytes()
+    if hasattr(host, 'marker_data'):
+        raw = host.marker_data(index, alternate)
+    else:
+        raw = (host/'binary'/f'PATH_{code}_{int(alternate)}.bin').read_bytes()
     count, = struct.unpack_from('<I', program, 0x263e88 + index*8)
     count += 1 + 7 * (index == 11)
     if not 1 < count <= 1000 or not 12 * count <= len(raw) <= 12000:
