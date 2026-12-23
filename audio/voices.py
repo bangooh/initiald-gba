@@ -175,3 +175,77 @@ def generate(root, meta):
               f'enum {{ ROWS22={len(rows)}, TONES22={len(tones)}, GAINS22={len(gains)}, '
               f'POINTS22={len(points)//3} }};\n')
     return data, layout.encode('ascii')
+
+
+def boost(root):
+    """Generate the GBA turbo channel and its half-rate PCM from PACK10."""
+    from scipy.signal import resample
+
+    original = (root.parent.parent/'idas3_main_0C020000.bin').read_bytes()
+    driver = (root/'binary/AICADRV.bin').read_bytes()
+    bank = Bank(root/'sound/pack/PACK10.bin.nz')
+    d = bank.data
+    pos = u32(d, 0x28)
+    velocities = pos + 4 + 128*bool(u32(d, pos))
+    instrument = u32(original, 0x23d37c) & 255
+    require(instrument <= u32(d, bank.ics), 'auxiliary instrument')
+    layer = bank.ics + u32(d, bank.ics + 4 + instrument*4)
+    require(d[layer] == 0, 'expected a single auxiliary layer')
+    layer += 8
+    low, high = d[layer+4:layer+6]
+    attenuation = (15 - (d[layer+8] & 15))*8
+    pcm, start, end = bank.sample(u16(d, layer+2)-256, loop=True)
+    require(0 < start < end and start % 2 == end % 2 == 0, 'auxiliary loop bounds')
+
+    modes = []
+    for family, tuning, active in profiles()[0]:
+        rpm, = struct.unpack_from('<f', original, 0x23cd08+24*family)
+        threshold = 800+(int(rpm)-1200)//20
+        modes.append(4*threshold+(0, 1, 1, 2, 3)[tuning] if active else 0)
+
+    f = np.float32
+    rows = []
+    for n in range(101):
+        level = f(n)/f(100)
+        note = int(level*level*f(255))
+        # The controller caches the unscaled base volume on note changes.
+        cache = 75+int(np.sqrt(level)*f(30)) if note else 0
+        step = 0
+        gains = [0]*4
+        if note and low <= note <= high:
+            value = curve_value(d, layer, 0, note)
+            require(0 <= value < 128, 'invalid auxiliary velocity')
+            gain = d[velocities+value]
+            pitch = min(6143, max(0, curve_value(d, layer, 4, note)))
+            multiplier = 1024 | u16(driver, 0x80b4+4*(pitch%384))
+            octave = pitch//384 - 8
+            hz = multiplier << octave if octave >= 0 else multiplier >> -octave
+            step = round(16384*hz/1024*44100*.5*1064/16777216)
+            for i, (vol, tune) in enumerate(((.96,.90), (.97,.94), (.99,.97), (1.02,1))):
+                volume = int(f(cache)*f(vol)*f(tune))
+                amp = gain*volume*2 >> 8
+                amp = (amp + bool(amp))*254 >> 8
+                total = ((amp+1)^255) >> 1 if amp else 255
+                gains[i] = round(256*2**(-min(255, total+attenuation)/16))
+        rows.append((step, note, cache, *gains))
+
+    raw = np.frombuffer(pcm, '<i2').astype(float)
+    attack = resample(raw[:start], start//2)
+    loop = resample(raw[start:end], (end-start)//2)
+    guard = (max(row[0] for row in rows)*264+16383)//16384
+    require(0 < guard <= len(loop), 'invalid auxiliary guard')
+    samples = np.clip(np.rint(np.r_[attack, loop, loop[:guard]]/256), -128, 127).astype('i1')
+
+    def vector(decl, values):
+        body = ''.join('    '+','.join(map(str, values[i:i+24]))+',\n'
+                       for i in range(0, len(values), 24))
+        return 'static const '+decl+'={\n'+body+'};\n'
+
+    header = ('// Generated from PACK10, channel 3 and sound22/families.csv.\n'
+              + vector('u16 boostMode23[ROWS22]', modes)
+              + 'static const struct {u16 step; u8 note,cache,gain[4];} boostData23[101]={\n'
+              + ''.join('    {%d,%d,%d,{%d,%d,%d,%d}},\n' % row for row in rows)
+              + '};\n'
+              + 'enum { BOOST_END23=%d, BOOST_LOOP23=%d };\n' % (end//2, len(loop))
+              + vector('pcm8 boostPCM23[]', samples))
+    return header.encode('ascii')

@@ -7,11 +7,14 @@ import tempfile
 import unittest
 import zlib
 
+import numpy as np
+
 if __package__:
-    from . import convert, effects, voices
+    from . import convert, effects, voices, event_audio
 else:
     import convert
     import effects
+    import event_audio
     import voices
 
 
@@ -48,6 +51,59 @@ class TestConversion(unittest.TestCase):
             path.write_bytes(header + zlib.compress(fake + b'extra'))
             with self.assertRaises(ValueError):
                 effects.Bank(path)
+
+    def test_stream_rounding(self):
+        # Four interleaved FMA lanes, then pairwise horizontal addition.
+        # An artificial ramp exercises fractional phases and both reflected edges.
+        with tempfile.TemporaryDirectory() as d:
+            exe = Path(d)/('filter.exe' if os.name == 'nt' else 'filter')
+            subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++17', '-ffp-contract=off',
+                            convert.HERE/'stream_filter.cpp', '-o', exe], check=True)
+            taps = convert.stream_taps()
+            coeff = np.frombuffer(taps, '<f4').reshape(876, 72)
+            ramp = ((np.arange(1225)*17) % 113 - 53).astype('<f4')
+            raw = struct.pack('<I', len(ramp))+taps+ramp.tobytes()
+            actual = np.frombuffer(convert.execute([exe], raw), '<f4')
+            self.assertEqual(len(actual), 876)
+            extended = np.concatenate((ramp[1:36][::-1], ramp, ramp[-37:][::-1]))
+            for phase in (0, 3, 191, 542, 875):
+                offset = phase*1225//876
+                lanes = np.zeros(4, dtype='<f4')
+                for k in range(72):
+                    lanes[k%4] = float(lanes[k%4]) + float(extended[offset+k])*float(coeff[phase,k])
+                self.assertEqual(actual[phase], (lanes[0]+lanes[1]) + (lanes[2]+lanes[3]))
+            with self.assertRaises(subprocess.CalledProcessError):
+                convert.execute([exe], raw[:-4])
+
+    def test_a9_dry_bus(self):
+        class Tone:
+            pb = 0
+            data = bytearray(144)
+
+            def sequence(self, group, cue):
+                return [(0, 0, 127)]
+
+            def playback(self, pb):
+                return 0, 22050, struct.pack('<4h', 32767, -32768, 0, 0)
+
+            def sample(self, index):
+                return None, 0, 3
+
+        bank = Tone()
+        bank.data[87] = 12
+        bank.data[92] = bank.data[94] = 31
+        bank.data[113] = 127
+        mono = event_audio.dry(bank, 0, 0)
+        self.assertEqual(mono.tolist(), [9, -1, -10623, -5312, 0, 5311])
+        bank.data[86] = 5
+        left = event_audio.dry(bank, 0, 0)
+        bank.data[86] = 21
+        right = event_audio.dry(bank, 0, 0)
+        self.assertTrue(np.array_equal(left, right))
+        self.assertLess(np.max(np.abs(left)), np.max(np.abs(mono)))
+        bank.data[92] = 0
+        with self.assertRaisesRegex(ValueError, 'envelope'):
+            event_audio.dry(bank, 0, 0)
 
     def test_packet_roundtrip_silence(self):
         with tempfile.TemporaryDirectory() as d:

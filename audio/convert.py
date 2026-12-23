@@ -12,9 +12,11 @@ import tempfile
 import numpy as np
 
 if __package__:
-    from . import effects, voices
+    from . import effects, voices, event_audio
 else:
-    import effects, voices
+    import effects
+    import event_audio
+    import voices
 
 HERE = Path(__file__).resolve().parent
 RATE = 16777216 / 1064
@@ -50,7 +52,26 @@ def level(x, rms, cap):
     return np.clip(x*gain, -cap, cap)
 
 
-def song(blob, victory, decode, encode):
+def stream_taps():
+    """Read the polyphase coefficients from a periodic train of unit impulses.
+
+    For the 22050 -> 15768 Hz ratio there are 876 phases, each spanning
+    72 samples. Spacing the impulses 73 apart isolates one tap at a time.
+    Each phase visits all 73 positions because 73 and 1225 are coprime.
+    """
+    up, down, width, period = 876, 1225, 72, 73
+    signal = np.zeros(down*(period+2), dtype='f')
+    signal[::period] = 1
+    response = resample(signal, 22050)
+    phase = np.arange(up)[:, None]
+    source = (phase*down)//up + np.arange(width) + 1-width//2
+    cycles = (-source*pow(down, -1, period)-1) % period + 1
+    coeff = response[phase+cycles*up].astype('<f4')
+    require(abs(coeff.sum(1)-1).max() < .0001, 'unexpected resampler filter')
+    return coeff.tobytes()
+
+
+def song(blob, victory, decode, encode, fir=None):
     require(len(blob) >= 64 and blob[:4] == b'SPSD' and blob[8] == 3 and blob[9] & 3
             and blob[10:12] == b'\xff\0', 'expected SPSD planar stereo ADPCM')
     size, = struct.unpack_from('<I', blob, 12)
@@ -62,7 +83,20 @@ def song(blob, victory, decode, encode):
     require(len(pcm) == 4*size, 'short SPSD decode')
     x = np.frombuffer(pcm, '<i2').reshape(2, size).mean(0)
     # Snap both sections independently to 44-sample packets so loop seeks stay exact.
-    y = resample(x, rate)
+    if rate == 22050:
+        require(fir is not None, 'SPSD music requires four-lane resampling')
+        exe, taps = fir
+        raw = execute([exe], struct.pack('<I', len(x)) + taps + x.astype('<f4').tobytes())
+        y = np.frombuffer(raw, '<f4').astype(float)
+        # FFmpeg flushes only the samples supported by its reflected tail.
+        # Reproduce that count with one complete phase cycle plus the residue.
+        cycles, tail = divmod(len(x), 1225)
+        require(cycles > 0, 'SPSD track too short')
+        expected = (cycles-1)*876 + len(resample(np.zeros(1225+tail), rate))
+        require(len(y) in (expected, expected+1), 'unexpected resampler duration')
+        y = y[:expected]
+    else:
+        y = resample(x, rate)
     first = round(start*RATE/rate/44)
     count = first + round((size-start)*RATE/rate/44)
     if first:
@@ -80,11 +114,13 @@ def song(blob, victory, decode, encode):
 def streams(root, work):
     folder = root/'sound'/'stream'
     tools = []
-    for name in ('decode', 'encode_music'):
+    for name in ('decode', 'encode_music', 'stream_filter'):
         exe = work/(name + ('.exe' if os.name == 'nt' else ''))
-        subprocess.run([os.environ.get('CXX', 'c++'), '-O3', '-std=c++17',
+        subprocess.run([os.environ.get('CXX', 'c++'), '-O3', '-std=c++17', '-ffp-contract=off',
                         HERE/(name+'.cpp'), '-o', exe], check=True)
         tools.append(exe)
+    decode, encode, mixer = tools
+    fir = (mixer, stream_taps())
     bank = bytearray()
     entries = []
     for key in ['WIN'] + [f'{i:02}' for i in range(2, 14)]:
@@ -92,13 +128,25 @@ def streams(root, work):
         require(len(paths) == 1, f'expected one stream for {key}')
         path = paths[0]
         blob = path.read_bytes()
-        data, count, first = song(blob, key == 'WIN', *tools)
+        data, count, first = song(blob, key == 'WIN', decode, encode, fir)
         entries.append(dict(source=path.relative_to(root).as_posix(), source_sha256=digest(blob),
                             offset=len(bank), bytes=len(data), packets=count, loop=first,
                             sha256=digest(data)))
         bank.extend(data)
         print(path.name, count, 'packets', flush=True)
-    return bank, entries
+
+    def packets(samples):
+        require(len(samples) % 44 == 0, 'packet alignment')
+        raw = execute([encode], np.rint(samples*16).astype('<i2').tobytes())
+        require(len(raw) == 24*(len(samples)//44), 'truncated DPCM')
+        return raw
+
+    def stinger(name):
+        blob = (folder/(name+'.bin')).read_bytes()
+        return song(blob, True, decode, encode, fir)[0]
+
+    clips = event_audio.render(root, resample, level, packets, stinger)
+    return bank, entries, clips
 
 
 def sound_effects(root):
@@ -135,14 +183,16 @@ def convert(root, output):
     engine_map, layout = voices.generate(root, meta)
     fx, fx_index = sound_effects(root)
     with tempfile.TemporaryDirectory() as folder:
-        songs, song_index = streams(root, Path(folder))
+        songs, song_index, clips = streams(root, Path(folder))
     files = {
         'build/s30/engineSamples21.bin': engine,
         'build/s30/loops.h': header,
         'sound22/voices.bin': engine_map,
         'sound22/layout.h': layout,
+        'boost23/data.h': voices.boost(root),
         'build/title_v3/audio/streams.bin': songs,
         'build/title_v3/audio/effects.bin': fx,
+        **clips,
     }
     # Separate components: TYPE/SELECT/RESULT need the sequencer and DSP.
     # Never name an incomplete bank audio.bin or audioBank.bin.

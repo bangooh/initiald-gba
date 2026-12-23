@@ -1,9 +1,8 @@
-"""GDS-0033 read-only disc inventory and GBA asset QA."""
+"""Tour R75: verify GD input, generate assets and link only a complete build."""
 from __future__ import annotations
 
 import argparse
 from contextlib import contextmanager
-import csv
 import hashlib
 import json
 import os
@@ -14,6 +13,7 @@ import sys
 import tempfile
 
 import chd
+import rom
 from disc import DiscError, open_disc
 
 HERE = Path(__file__).resolve().parent
@@ -28,7 +28,7 @@ DISC_FILES = {
     "INID.BIN": (235878400, "1ee6e0b809e0be3b1186f39ae65ef9889984cb041530ab23ec6a3c0302ac9701"),
     "NAOMIGD.BIN": (12288, "852ced2d3572cc3642911ff0774a60e4376f48fa59734028e2a0ab8bc22317a7"),
 }
-STAGES = ("graphics", "hud", "course", "audio")
+STAGES = ("graphics", "hud", "course", "tables", "extras", "audio", "sky")
 
 
 def digest(path):
@@ -155,64 +155,84 @@ def extract_plain(source, destination):
     return host
 
 
-def compare(folder, manifest=HERE / "r75.csv"):
-    with manifest.open(encoding="utf-8", newline="") as f:
-        rows = list(csv.DictReader(f))
-    sections = []
-    for row in rows:
-        start, size = int(row["offset"]), int(row["size"])
-        path = folder / row["path"]
-        actual = None
-        if path.is_file():
-            with path.open("rb") as f:
-                f.seek(start)
-                data = f.read(size)
-            actual = hashlib.sha256(data).hexdigest()
-            status = "match" if len(data) == size and actual == row["sha256"] else "mismatch"
-        else:
-            status = "missing"
-        sections.append(dict(symbol=row["symbol"], status=status, size=size, sha256=actual))
-    totals = {s: sum(r["status"] == s for r in sections)
-              for s in ("match", "mismatch", "missing")}
-    totals.update(total=len(sections), matched_bytes=sum(r["size"] for r in sections
-                                                        if r["status"] == "match"))
-    return dict(counts=totals, sections=sections)
-
-
-def convert(source, output):
-    info = check_input(source)
-    if source.suffix.lower() in (".chd", ".gdi"):
-        raise DiscError("Disc container only. Asset QA needs a directly readable game volume.")
-    host = extract_plain(source, output / "source")
+def generate(host, output, link, info):
     folder = output / "Tour"
     folder.mkdir()
-    env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
+    env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", PYTHONOPTIMIZE="0")
     for stage in STAGES:
         args = [sys.executable, "-B", HERE / stage / "convert.py", host, folder]
         if stage == "hud":
             args += ["--scale-header", folder / "meters21" / "scale.h"]
         subprocess.run(args, check=True, env=env, cwd=output)
-    report = compare(folder)
-    report.update(input=info, program_sha256=PROGRAM_SHA256, manifest_sha256=FILES_SHA256,
-                  file_count=COUNT, source_bytes=TOTAL, stages=STAGES, rom_built=False)
+    # Audio intermediates are not linked until the shared score bank is present.
+    subprocess.run([sys.executable, "-B", HERE / "audio/verify.py", folder, "--strict"],
+                   check=True, env=env, cwd=output)
+    state = rom.report(folder)
+    sections = state["assets"]["files"]
+    for row in sections:
+        row["symbol"] = row.pop("name")
+    report = dict(input=info, program_sha256=PROGRAM_SHA256, manifest_sha256=FILES_SHA256,
+                  file_count=COUNT, source_bytes=TOTAL, stages=STAGES, rom_built=False,
+                  counts=state["assets"]["counts"], sections=sections,
+                  runtime_inputs=state["includes"], complete=rom.ready(state),
+                  audio_intermediates_verified=True)
+    if report["complete"] and link:
+        report["link"] = rom.link(folder, output / "release")
+        report["rom_built"] = True
+    elif not report["complete"]:
+        report["stop"] = "incomplete_conversion"
     write_json(output / "verification.json", report)
-    return report["counts"]
+    return {k: v for k, v in report.items() if k not in ("sections", "runtime_inputs")} | {
+        "include_counts": state["includes"]["counts"]}
+
+
+def convert(source, output, link=False, verify=False):
+    if source.suffix.lower() in (".chd", ".gdi"):
+        disc = inventory(source, output, verify)
+        # Accept a readable game volume only when the standard program directory is present.
+        # Keep an opaque ISO member unchanged. There is no lookup in other directories.
+        candidates = []
+        for entry in disc["files"]:
+            if entry["size"] < TOTAL:
+                continue
+            member = output / "disc" / entry["path"]
+            with member.open("rb") as f:
+                f.seek(0x360)
+                if f.read(12) == struct.pack("<III", 0x500, 0x0c020000, 0x00400000):
+                    candidates.append(member)
+        if len(candidates) != 1:
+            result = dict(input=disc["input"], disc_files=disc["file_count"],
+                          stop="no_unique_readable_game_volume", stages=[], complete=False,
+                          rom_built=False, file_count=0)
+            write_json(output / "verification.json", result)
+            return result
+        source = candidates[0]
+        info = {**disc["input"], "volume": check_input(source)}
+    else:
+        info = check_input(source, verify)
+    host = extract_plain(source, output / "source")
+    return generate(host, output, link, info)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     cmds = parser.add_subparsers(dest="cmd", required=True)
-    for action in ("inspect", "extract", "assets"):
+    cmds.add_parser("doctor", help="check R75 cross compiler and manifest versions")
+    for action in ("inspect", "extract", "assets", "build"):
         cmd = cmds.add_parser(action)
         cmd.add_argument("image", type=Path)
         if action != "inspect":
             cmd.add_argument("output", type=Path)
-        if action != "assets":
-            cmd.add_argument("--verify-raw", action="store_true",
-                             help="verify the entire logical CHD via libchdr")
+        cmd.add_argument("--verify-raw", action="store_true",
+                         help="verify the entire logical CHD via libchdr")
     args = parser.parse_args(argv)
-    source = args.image.absolute()
     try:
+        if args.cmd == "doctor":
+            _, versions = rom.tools()
+            print(json.dumps(dict(toolchain=versions, sections=len(rom.manifest("r75.csv")),
+                                  runtime_inputs=len(rom.manifest("inputs.csv"))), indent=2))
+            return 0
+        source = args.image.absolute()
         if not source.is_file():
             raise DiscError("Expected a regular image file")
         if args.cmd == "inspect":
@@ -222,10 +242,10 @@ def main(argv=None):
                 if args.cmd == "extract":
                     result = inventory(source, work, args.verify_raw)
                 else:
-                    result = convert(source, work)
+                    result = convert(source, work, args.cmd == "build", args.verify_raw)
         print(json.dumps(result, indent=2, ensure_ascii=False))
-        if args.cmd == "assets" and (result["mismatch"] or result["missing"]):
-            print("Partial asset QA. See verification.json. No ROM written.", file=sys.stderr)
+        if result.get("complete") is False:
+            print(result["stop"] + ". See verification.json. No ROM written.", file=sys.stderr)
             return 2
         return 0
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:

@@ -110,8 +110,9 @@ class TourTests(unittest.TestCase):
         sha = hashlib.sha256(b"cd").hexdigest()
         path = self.root / "sections.csv"
         path.write_text("symbol,path,offset,size,sha256\n"
-                        f"a,data,2,2,{sha}\nb,data,3,2,{sha}\nc,absent,0,2,{sha}\n")
-        result = tour.compare(self.root, path)
+                        f"a,data,0,3,{sha}\nb,data,3,2,{hashlib.sha256(b'de').hexdigest()}\nc,absent,0,2,{sha}\n")
+        with path.open(newline="") as f:
+            result = tour.rom.check(self.root, list(csv.DictReader(f)))
         self.assertEqual(result["counts"], dict(match=1, mismatch=1, missing=1,
                                                 total=3, matched_bytes=2))
 
