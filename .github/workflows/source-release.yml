@@ -1,0 +1,25 @@
+name: Publish Initial D GBA Tour v0.8.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/source-release.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'bangooh/initiald-gba' && github.event.before == 'b60a8bfff99e71207968c96266fafc6955e985df'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Publish the tested source revision with its release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: b60a8bfff99e71207968c96266fafc6955e985df
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/contents/RELEASES.md?ref=$TARGET" -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/notes.md"
+          grep -Fxq '# Initial D GBA Tour v0.8.0' "$RUNNER_TEMP/notes.md"
+          gh release create v0.8.0 --target "$TARGET" --title 'Initial D GBA Tour v0.8.0' --notes-file "$RUNNER_TEMP/notes.md"
