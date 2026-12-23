@@ -1,5 +1,6 @@
-// BG2 asphalt above BG1. Use BG1 below the horizon as the second
-// source of a GBA alpha blend. Sky and lights occupy disjoint map rows.
+// BG1 is a distant panorama above the road and a projector below it.
+// Under the beam BG1 must sit directly over BG2. Otherwise a priority-3
+// tree can interrupt their blend even where the road hides the tree.
 // DMA0 advances the road. DMA1 supplies the matching BG1 scroll pair.
 // WIN0 clips colour math to the road and shoulder. Audio builds use DMA3
 // for WIN0 during visible lines and for graphics uploads during VBlank.
@@ -37,6 +38,7 @@ static u16 beamWindow[2][161];
 // Rebuild on race start and camera changes with the sky scroll offsets.
 // The cap is one-based, so profile row zero remains a valid light sample.
 static i16 beamRows27[96][3];
+static int firstBeamRow;
 static void prepareLamp27(void){
     const u8 *profiles=beamDepth[frontView];
     for(int r=3;r<96;r++){
@@ -51,6 +53,10 @@ static void prepareLamp27(void){
         beamRows27[r][1]=span;
         beamRows27[r][2]=frontView?256:l->fade;
     }
+    // Lens rows are relative to horizon+1. Both lenses have blank rows
+    // above the first valid sample, leaving time for the priority switch.
+    firstBeamRow=3;
+    while(firstBeamRow<95 && !beamRows27[firstBeamRow][0])firstBeamRow++;
 }
 // The sky's vertical scroll changes only when skyPrepare rebuilds skyRows.
 // Retain the common prefix in this back buffer. A pan changes just the
@@ -123,7 +129,28 @@ static FAST void headlamps(int cam,int lateral){
         }
     }
 }
+enum { SKY_BG1=0x580b, BEAM_BG1=0x580a, NIGHT_DISPLAY=0x7741 };
+#define LAMP_VECTOR (*(volatile u32*)0x03007ffc)
+static struct {u32 vector; u16 ie,ime,stat,active;} lampIRQ;
+// BIOS calls this ARM function with r0-r3, r12 and lr already saved.
+// VCOUNT is the only enabled source. Keep the serial IF latch for link.
+static FAST void lightRowIRQ(void){
+    REG(10)=BEAM_BG1;
+    REG(0x202)=4;
+}
+static __attribute__((noinline)) void stopLightIRQ(void){
+    if(!lampIRQ.active)return;
+    REG(0x208)=0;
+    REG(4)=lampIRQ.stat;
+    REG(0x202)=4;
+    REG(0x200)=lampIRQ.ie;
+    LAMP_VECTOR=lampIRQ.vector;
+    REG(10)=SKY_BG1;
+    lampIRQ.active=0;
+    REG(0x208)=lampIRQ.ime;
+}
 static inline void stopRaster(void){
+    stopLightIRQ();
     REG(0xba)=0;REG(0xc6)=0;
 #ifdef DUSK_AUDIO
     REG(0xde)=0; // DMA2 keeps feeding the audio FIFO through VBlank.
@@ -133,14 +160,26 @@ static inline void stopRaster(void){
 }
 static void lampsOn(void){
     uploadBeam();
+    // WIN1 preserves the entire sky. Hide the projector outside WIN0
+    // on lower lines, including unlit rows and both screen margins.
     REG(0x44)=160;
-    REG(0x48)=0x003f;REG(0x4a)=0x001f;
-    REG(0x50)=0x0244; // first target BG2, second target BG1
+    REG(0x42)=240;REG(0x46)=horizon+firstBeamRow+1;
+    REG(0x48)=0x1f3f;REG(0x4a)=0x001d;
+    REG(0x50)=0x0442; // first target BG1, second target BG2
 #ifdef DISABLE_BEAMS
-    REG(0x52)=0x0010; // QA reference, identical road without light contribution
+    REG(0x52)=0x1000; // QA reference, identical road without light contribution
 #else
-    REG(0x52)=0x0c10; // retain pavement detail, add 12/16 projector
+    REG(0x52)=0x100c; // retain pavement detail, add 12/16 projector
 #endif
+    // Switch at the first valid profile, while the narrow beam is still off-screen to the left.
+    // Disable and restore this vector each VBlank, before any Flash I/O.
+    lampIRQ.ime=REG(0x208);REG(0x208)=0;
+    lampIRQ.ie=REG(0x200);lampIRQ.stat=REG(4);lampIRQ.vector=LAMP_VECTOR;
+    lampIRQ.active=1;
+    REG(10)=SKY_BG1;
+    LAMP_VECTOR=(u32)lightRowIRQ;
+    REG(4)=((horizon+firstBeamRow+1)<<8)|32;
+    REG(0x202)=4;REG(0x200)=4;REG(0x208)=1;
     *(volatile u32*)0x04000014=lighting[bank][0];
     REG(0x40)=beamWindow[bank][0];
     volatile u32 *d=(volatile u32*)0x040000bc;

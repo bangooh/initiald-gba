@@ -8,7 +8,7 @@ This source release contains no game assets or playable ROM. Keep the source gam
 
 ## Current build
 
-The commands below build `main`, which adds 54° headlights and three-character driver plates. The title still shows `v 0.8.0`. For the original release, follow the [tagged build instructions](https://github.com/bangooh/initiald-gba/blob/7776b083b01032a64786aaf07581e01f1588559f/README.md) and use the [release checksum](RELEASES.md#local-build-output).
+The commands below build `main`, which includes the 54° headlight fix and three-character driver plates. The title still shows `v 0.8.0`. For the original release, follow the [tagged build instructions](https://github.com/bangooh/initiald-gba/blob/7776b083b01032a64786aaf07581e01f1588559f/README.md) and use the [release checksum](RELEASES.md#local-build-output).
 
 ### 1. Prepare the toolchain
 
@@ -76,7 +76,7 @@ Your ROM is **`../tour-r75/release/TR75RED6.gba`**. From the `initiald-gba` dire
 The 32 MiB ROM built from `main` has the following SHA-256 digest.
 
 ```text
-b7f9b2cbdc33e488012d25d8476ab3aee57a0677ffcb2785d68aa482f9e613f5
+745e3f1a15a239319b5e4e23c5152b3525830d0ecca870865351d5d3e86471e6
 ```
 
 To check the driver plate in game, enter a driver name and start a race in chase view. The first three characters should appear on the rear plate.
@@ -101,9 +101,11 @@ To check the driver plate in game, enter a driver name and start a race in chase
 
 ## What was tested
 
-The driver plate build used previously converted inputs checked against the manifests. We did not repeat the full PC conversion for this change. Host tests covered 35 cars at 53 angles, including short names and suspension movement.
+For the lighting fix, we rebuilt the game from 338 previously converted files after checking their hashes. We did not repeat the full PC conversion. The [offline desktop builder](builder/README.md) uses a separate encrypted package and a matching GD image.
 
-In mGBA, the plate read `BAN` for driver `BANGO` in all 3,298 chase-view frames from the 11 recorded clips. The other 558 frames used the bumper view. Compared with the previous 54° build, driving state matched in all clips and there were no missed frames. The opponent sprite used a different angle in 19 frames of a Bunta pass. These checks cover the recorded sections only.
+In mGBA we replayed identical inputs on the driver plate build and this revision. Both completed all 36 runs across nine courses, two directions and two camera views. Finish times, ghost lengths, 128 KiB saves and cold-boot results matched. Across 439,036 frames, 61 of 62 fields matched exactly. The timer period differed by one tick on 50,376 frames. We recorded no missed frames or audio underruns.
+
+We checked a further 3,856 night frames in both views. All 175,046 affected pixel samples matched the expected lighting. In eight frames during a Bunta pass on Irohazaka, the rival sprite held a different angle. Camera position and driving state matched.
 
 On the tagged v0.8.0 build, both views completed Akina downhill in mGBA 0.10.5. Each run restored its saved result and a 12,673-frame ghost after a cold boot. Physical cartridge testing is pending.
 

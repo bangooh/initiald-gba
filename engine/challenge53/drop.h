@@ -161,6 +161,7 @@ static __attribute__((noinline)) int notice53(int host){
             }
             raster53();
             // Keep window masks from suppressing the fade on night courses.
+            stopLightIRQ();
             DISPLAY=0x1741;
         }else{
             volatile Obj *p=(volatile Obj*)0x07000000;
@@ -186,7 +187,7 @@ static __attribute__((noinline)) int notice53(int host){
     if(result!=1&&host){
         REG(0x50)=REG(0x54)=0;meter.valid=0;shownSignal=-1;
         v3Upload();if(nextSignal!=26)uploadSignal();
-        dma(map,VR(0xf800),1280);raster53();DISPLAY=night?0x3741:0x1741;
+        dma(map,VR(0xf800),1280);raster53();DISPLAY=night?NIGHT_DISPLAY:0x1741;
         state=RUN;data();return 0;
     }
     setBitmap();music.effect=-1;menuAudio(M_SELECT);

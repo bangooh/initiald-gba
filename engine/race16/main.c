@@ -1596,7 +1596,7 @@ static void loadArt(int menu){
         shownBeam=-1;
         REG(22)=0;
         landscape(-1);navId=-1;
-        REG(10)=0x4000|(24<<8)|(2<<2)|3;
+        REG(10)=SKY_BG1;
         REG(12)=0xc000|(8<<8)|2;
     }
     activeArt=menu;
@@ -1680,7 +1680,7 @@ static FAST void upload(void){
         landscape(car.s>>12);
         REG(20)=pan&511;
         raster53();
-        DISPLAY=night?0x3741:0x1741;
+        DISPLAY=night?NIGHT_DISPLAY:0x1741;
     }else DISPLAY=0x1340;
 }
 static void data(void){
@@ -1814,6 +1814,7 @@ void game(void){
         upload();
 #if defined(DUSK_TA) && TOUR26_ARCADE_FINISH
         if(state==RESULT&&finish26.blank){
+            stopLightIRQ();
             DISPLAY=0x1741;REG(0x50)=0xff;REG(0x54)=16;
         }
 #endif

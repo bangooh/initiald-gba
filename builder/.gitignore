@@ -1,0 +1,11 @@
+build/
+dist/
+__pycache__/
+.zig-cache/
+*.chd
+*.tour
+*.gba
+*.sav
+*.exe
+*.app/
+*.zip

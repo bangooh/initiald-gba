@@ -10,7 +10,7 @@ Take the AE86 down Akina at night. Try putting an inside wheel in the gutter thr
 
 The game runs natively on the GBA. Pick one of 35 cars from seven makes, choose a paint color and transmission, and follow a tuning course. Your driver card keeps your upgrades, race results and course records.
 
-**New on `main`** · Night races use a wider 54° headlight beam in both views. In chase view, your rear plate shows the first three characters of your driver name. Enter `BANGO` and you'll see `BAN` on the car.
+**New on `main`** · Night races use a 54° headlight beam in both views. Roadside trees no longer leave dark patches on the lit pavement. In chase view, your rear plate shows the first three characters of your driver name. Enter `BANGO` and you'll see `BAN` on the car.
 
 ## Pick a race
 

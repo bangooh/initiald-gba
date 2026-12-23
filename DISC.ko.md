@@ -76,7 +76,7 @@ python3 -B tour.py assets "$IMAGE" "$NEW_OUTPUT" --reuse "$PREVIOUS_OUTPUT"
 2. `graphics`, `hud`, `course`, `tables`, `extras`, `audio`, `sky`, `chassis`, `landscape`, `story`, `packing` 순서로 변환합니다. 시작 시간, 분타 속도, 상대차 경로, 차량별 기어비, 조향, 튜닝, 배수로와 노면 판정도 원본 프로그램과 코스 파일에서 생성합니다.
 3. [r75.csv](r75.csv)의 268개 링크 섹션과 [inputs.csv](inputs.csv)의 72개 추가 입력을 모두 검사합니다. 추가 입력은 컴파일에 필요한 헤더와 인클루드 71개, 엔진에서 직접 포함하는 효과음 1개입니다. 전체 340개 항목은 서로 크기가 다릅니다. 개수의 비율은 완성률을 의미하지 않습니다.
 4. 모두 일치할 때만 [rom.py](rom.py)가 격리된 작업 폴더에서 [engine](engine) 소스와 저장 드라이버를 컴파일하고 ARM7TDMI 코드를 링크합니다. ROM에 들어간 섹션별 바이트, 메모리 범위, FLASH1M 서명, 부팅 헤더와 전체 SHA-256을 확인합니다.
-5. `main`의 최종 ROM 해시가 `b7f9b2cbdc33e488012d25d8476ab3aee57a0677ffcb2785d68aa482f9e613f5`일 때만 `release/`에 `TR75RED6.gba`, `tour.elf`, `SHA256SUMS`를 내보냅니다.
+5. `main`의 최종 ROM 해시가 `745e3f1a15a239319b5e4e23c5152b3525830d0ecca870865351d5d3e86471e6`일 때만 `release/`에 `TR75RED6.gba`, `tour.elf`, `SHA256SUMS`를 내보냅니다.
 
 ### 변환 항목과 남은 작업
 
