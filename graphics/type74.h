@@ -12,6 +12,7 @@ static void type74(vector<Color>& dst){
         {'U',4,{9,9,9,9,6}},{'V',5,{17,17,10,10,4}},{'/',4,{1,1,2,4,8}},
         {'0',3,{7,5,5,5,7}},{'2',3,{6,1,2,4,7}},{'4',3,{5,5,7,1,1}},
         {'.',1,{0,0,0,0,1}},{',',2,{0,0,0,0,1,2}},
+        {'v',5,{0,17,17,10,4}},{'8',3,{7,5,7,5,7}},
         {'@',7,{28,34,93,81,93,34,28}}
     };
     auto glyph=[](char c)->const Glyph&{
@@ -22,11 +23,11 @@ static void type74(vector<Color>& dst){
         if(x<0||x>=240||y<0||y>=160)throw runtime_error("Title type outside LCD");
         dst[y*240+x]=color;
     };
-    auto footer=[&](int y,const string& s){
+    auto footer=[&](int y,const string& s,bool left=false){
         int width=-1;
         for(char c:s)width+=glyph(c).w+1;
         for(int pass=0;pass<2;pass++){
-            int x=237-width;
+            int x=left?3:237-width;
             for(char c:s){
                 const auto& g=glyph(c);
                 for(int j=0;j<7;j++)for(int i=0;i<g.w;i++){
@@ -42,6 +43,7 @@ static void type74(vector<Color>& dst){
     footer(138,"@ SHUICHI SHIGENO/KODANSHA");
     footer(145,"ALL RIGHTS RESERVED.");
     footer(152,"@ SEGA ROSSO/SEGA, 2004");
+    footer(152,"v 0.8.0",true);
     // Keep the italic, bold lettering inside the black ribbon.
     static constexpr unsigned char version[][5]={
         {51,51,51,30,12},{63,48,62,48,63},{62,51,62,54,51},{31,48,30,3,62},

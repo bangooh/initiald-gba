@@ -1,6 +1,6 @@
 # 원본 GD 판독 시험과 변환기 기록
 
-이 문서는 `tour.py`의 디스크 입력 경로만 다룹니다. 두 저장소로 R75를 만드는 방법은 [README](README.md)에 있습니다. **현재 GDS-0033 CHD 한 파일만으로 실행 가능한 ROM을 만들 수 없습니다.** 디스크 파일 추출, 개별 데이터 변환, ARM 컴파일과 최종 링크를 각각 검사할 수 있도록 구성했습니다.
+이 문서는 `tour.py`의 디스크 입력 경로만 다룹니다. 두 저장소로 v0.8.0을 만드는 방법은 [README](README.md)에 있습니다. **현재 GDS-0033 CHD 한 파일만으로 실행 가능한 ROM을 만들 수 없습니다.** 디스크 파일 추출, 개별 데이터 변환, ARM 컴파일과 최종 링크를 각각 검사할 수 있도록 구성했습니다.
 
 | 검사 대상 | 확인한 결과 |
 | --- | --- |
@@ -76,7 +76,7 @@ python3 -B tour.py assets "$IMAGE" "$NEW_OUTPUT" --reuse "$PREVIOUS_OUTPUT"
 2. `graphics`, `hud`, `course`, `tables`, `extras`, `audio`, `sky`, `chassis`, `landscape`, `story`, `packing` 순서로 변환합니다. 시작 시간, 분타 속도, 상대차 경로, 차량별 기어비, 조향, 튜닝, 배수로와 노면 판정도 원본 프로그램과 코스 파일에서 생성합니다.
 3. [r75.csv](r75.csv)의 268개 링크 섹션과 [inputs.csv](inputs.csv)의 72개 추가 입력을 모두 검사합니다. 추가 입력은 컴파일에 필요한 헤더와 인클루드 71개, 엔진에서 직접 포함하는 효과음 1개입니다. 전체 340개 항목은 서로 크기가 다릅니다. 개수의 비율은 완성률을 의미하지 않습니다.
 4. 모두 일치할 때만 [rom.py](rom.py)가 격리된 작업 폴더에서 [engine](engine) 소스와 저장 드라이버를 컴파일하고 ARM7TDMI 코드를 링크합니다. ROM에 들어간 섹션별 바이트, 메모리 범위, FLASH1M 서명, 부팅 헤더와 전체 SHA-256을 확인합니다.
-5. 최종 해시가 `1b4a3cf6fe58dd2ce7bb417c1faa5dc028b7fb80b95af239505bc4c6fade44d8`일 때만 `release/`에 `TR75RED6.gba`, `tour.elf`, `SHA256SUMS`를 내보냅니다.
+5. v0.8.0의 최종 해시가 `0f5c8361720db585f0be54a4560e4898ea46366759cabbe7e246937534138bf8`일 때만 `release/`에 `TR75RED6.gba`, `tour.elf`, `SHA256SUMS`를 내보냅니다.
 
 ### 변환 항목과 남은 작업
 

@@ -1,4 +1,4 @@
-"""Build Tour R75 from a local copy of the pinned Reimagined repository."""
+"""Build Tour v0.8.0 (R75) from a local copy of the pinned Reimagined repository."""
 import argparse
 import json
 import os
@@ -99,7 +99,7 @@ def main():
         result = build(args.reimagined,args.output)
         print(result['link']['rom_sha256'],args.output.resolve()/'release'/rom.TARGET)
     except (OSError,ValueError,RuntimeError,subprocess.CalledProcessError) as error:
-        print(f'R75 build stopped: {error}',file=sys.stderr)
+        print(f'v0.8.0 build stopped: {error}',file=sys.stderr)
         return 1
     return 0
 

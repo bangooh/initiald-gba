@@ -1,4 +1,4 @@
-"""ARM7TDMI build for Tour R75. Every private include and binary is checked."""
+"""ARM7TDMI build for Tour v0.8.0 (R75). Every private include and binary is checked."""
 from pathlib import Path
 import csv
 import hashlib
@@ -14,7 +14,7 @@ ENGINE = HERE / 'engine'
 BASE = 0x08000000
 SIZE = 32 << 20
 TARGET = 'TR75RED6.gba'
-REFERENCE = '1b4a3cf6fe58dd2ce7bb417c1faa5dc028b7fb80b95af239505bc4c6fade44d8'
+REFERENCE = '0f5c8361720db585f0be54a4560e4898ea46366759cabbe7e246937534138bf8'
 ZIG_VERSION = '0.15.2'
 
 
@@ -225,7 +225,7 @@ def link(data, destination):
         elf = work/'build/tour.elf'
         image, used = cartridge(elf.read_bytes())
         info = inspect(work, image, used, compiler)
-        require(info['reference_match'], 'Build differs from R75: ' + info['rom_sha256'])
+        require(info['reference_match'], 'Build differs from v0.8.0: ' + info['rom_sha256'])
         output = work/'release'
         output.mkdir()
         (output/TARGET).write_bytes(image)

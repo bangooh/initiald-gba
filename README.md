@@ -1,10 +1,16 @@
-# Initial D GBA Tour · R75
+# Initial D GBA Tour · v0.8.0
+
+[릴리즈 노트](RELEASES.md) · [PC판 지정 커밋](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd)
+
+**Source release.** Build locally on Linux x86-64 with the two repositories and the tools listed below. The output is `release/TR75RED6.gba`. The title screen shows `v 0.8.0` in the lower left. No game assets or ROM are distributed here.
+
+R75 기반의 첫 소스 릴리즈입니다. 타이틀 왼쪽 아래에 `v 0.8.0`을 표시합니다. 버전 표시가 추가되어 이전 R75와 ROM 해시가 다릅니다. 저장 형식과 게임 코드는 그대로 유지했습니다.
 
 두 저장소에서 **TR75RED6.gba**를 재현합니다. 이 저장소는 GBA 엔진과 변환 코드를 제공하고, [Reimagined의 지정 커밋](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd)에서 PC판 코드와 자료를 읽습니다. 변환과 빌드는 사용자의 컴퓨터에서 실행됩니다. CHD, 별도 게임 프로그램, 기존 GBA ROM, 이전 변환 폴더는 필요하지 않습니다.
 
 ## 준비
 
-두 저장소를 읽을 수 있는 계정과 Linux x86-64 환경이 필요합니다. 아래는 검증에 사용한 도구입니다.
+Linux x86-64에서 두 저장소의 소스를 준비합니다. 표의 버전으로 빌드를 검증했습니다.
 
 | 도구 | 검증 버전 |
 | --- | --- |
@@ -22,7 +28,7 @@ Git, Python 가상 환경, 호스트용 C/C++ 컴파일러와 zlib 개발 파일
 비어 있는 작업 폴더에서 시작합니다. PC판 저장소는 필요한 폴더만 체크아웃합니다. 두 번째 저장소를 이미 전체 체크아웃했다면 같은 커밋의 루트를 입력으로 지정할 수 있습니다.
 
 ```sh
-git clone https://github.com/bangooh/initiald-gba.git
+git clone --depth 1 https://github.com/bangooh/initiald-gba.git
 git clone --filter=blob:none --no-checkout https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined.git reimagined-pc
 git -C reimagined-pc sparse-checkout set --cone Native/src Native/vendor/lz4 Native/data/courses Native/data/original_assets Native/data/original_audio Native/data/original_course_lighting Native/data/original_frontend Native/data/original_models Native/data/original_physics Native/data/original_rival Native/data/original_tuning Assets/Resources/Challenger Assets/Scripts
 git -C reimagined-pc checkout --detach 3a5788319d0fbbef699b0913a80d0639711026fd
@@ -49,7 +55,7 @@ python3 -B build_pc.py ../reimagined-pc ../tour-r75
 | `verification.json` | PC 입력 묶음별 해시, 변환 단계, 링크 검사 결과 |
 | `Tour/` | 이 빌드에서 생성한 중간 파일 |
 
-**기준 SHA-256**은 `1b4a3cf6fe58dd2ce7bb417c1faa5dc028b7fb80b95af239505bc4c6fade44d8`입니다.
+**v0.8.0 ROM의 SHA-256**은 `0f5c8361720db585f0be54a4560e4898ea46366759cabbe7e246937534138bf8`입니다.
 
 ## 검증 방식
 

@@ -34,7 +34,7 @@ static vector<Weight> sample_axis(double center, double footprint, int low, int 
     return taps;
 }
 static int q5(double c){return int(clamp(c,0.,1.)*31.+.5);}
-#include "type74.h"
+#include "../../graphics/type74.h"
 static void render(const pc::Image& data, ofstream& out){
     // Main quad UV v spans -1/16 .. -1. The separate ARGB4444 notice
     // strip is typeset at LCD resolution instead of filtering its glyphs.
