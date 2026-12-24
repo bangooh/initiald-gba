@@ -8,7 +8,7 @@ This source release contains no game assets or playable ROM. Keep the source gam
 
 ## Current build
 
-The commands below build `main`, which includes the 54° headlight fix and three-character driver plates. The title still shows `v 0.8.0`. For the original release, follow the [tagged build instructions](https://github.com/bangooh/initiald-gba/blob/7776b083b01032a64786aaf07581e01f1588559f/README.md) and use the [release checksum](RELEASES.md#local-build-output).
+The commands below build `main`, which includes the audio and rival car fixes, 54° headlights and three-character driver plates. The title still shows `v 0.8.0`. For the original release, follow the [tagged build instructions](https://github.com/bangooh/initiald-gba/blob/7776b083b01032a64786aaf07581e01f1588559f/README.md) and use the [release checksum](RELEASES.md#local-build-output).
 
 ### 1. Prepare the toolchain
 
@@ -76,7 +76,7 @@ Your ROM is **`../tour-r75/release/TR75RED6.gba`**. From the `initiald-gba` dire
 The 32 MiB ROM built from `main` has the following SHA-256 digest.
 
 ```text
-745e3f1a15a239319b5e4e23c5152b3525830d0ecca870865351d5d3e86471e6
+53f43d806fa159fa55f0cadeb88e91a11b9629b90f37d99a5cffae4e1f35580a
 ```
 
 To check the driver plate in game, enter a driver name and start a race in chase view. The first three characters should appear on the rear plate.
@@ -100,6 +100,16 @@ To check the driver plate in game, enter a driver name and start a race in chase
 5. [rom.py](rom.py) links the ARM code, verifies the embedded sections, checks memory limits and the save type, and compares the complete ROM with the expected SHA-256. The `release/` directory appears only after all checks pass.
 
 ## What was tested
+
+### Audio and rival cars
+
+We rebuilt twice from 338 verified conversion files. Both builds produced the same ROM. We also used the original GD image to test both desktop packages with the shared builder code on Linux. Both yielded that same ROM. We have not tested the native Windows or macOS interfaces.
+
+We checked the first 600 race frames of all 36 course, direction and camera combinations in each emulator. In VBA Next 1.0.2 the number of frames with audio went from zero to 21,600. In mGBA 0.10.5 it stayed at 21,600. Neither core reported a buffer underrun. Automatic music selection changed in four VBA Next runs. Those cases also passed with the same track selected manually. Both cores completed a full Myogi chase-view run at the same frame as their respective baselines.
+
+In 898 frames with a visible rival across both views, the number of frames with unequal horizontal and vertical scaling fell from 676 to zero. These results cover the tested emulators. Audio on physical GBA hardware and flash cartridges still needs verification.
+
+### Earlier lighting checks
 
 For the lighting fix, we rebuilt the game from 338 previously converted files after checking their hashes. We did not repeat the full PC conversion. The [offline desktop builder](builder/README.md) uses a separate encrypted package and a matching GD image.
 

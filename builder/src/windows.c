@@ -54,7 +54,7 @@ static void select_file(int saving) {
     d.nMaxFile=sizeof(choice)/sizeof(choice[0]);
     d.Flags=OFN_EXPLORER|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_HIDEREADONLY;
     if (saving) {
-        wcscpy(choice,output_path[0]?output_path:L"InitialD-GBA-Tour-v0.8.0.gba");
+        wcscpy(choice,output_path[0]?output_path:L"InitialD-GBA-Tour-v0.8.0-Audio-Rival.gba");
         d.lpstrFilter=L"Game Boy Advance ROM (*.gba)\0*.gba\0";
         d.lpstrDefExt=L"gba";
         d.lpstrTitle=L"Choose a new .gba filename";
@@ -217,7 +217,7 @@ int WINAPI wWinMain(HINSTANCE current,HINSTANCE previous,LPWSTR command,int show
         CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,NULL,NULL,instance,NULL);
     if (!window) return 1;
     control(L"STATIC",L"INITIAL D GBA TOUR ROM BUILDER",0,28,22,680,36,0,heading_font);
-    control(L"STATIC",L"v 0.8.0     |     Windows x64     |     Offline",0,30,62,680,22,0,body_font);
+    control(L"STATIC",L"v 0.8.0     |     Audio + Rival     |     Windows x64     |     Offline",0,30,62,680,22,0,body_font);
     control(L"STATIC",L"Choose your original gds-0033.chd (236,940,011 bytes).\r\n"
         L"The builder checks the entire image before restoring the included encrypted ROM.",0,30,99,680,48,0,body_font);
     control(L"STATIC",L"1   ORIGINAL GD IMAGE",0,30,163,660,20,0,small_font);

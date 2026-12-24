@@ -120,7 +120,6 @@ static __attribute__((noinline)) void prepare46(int model,int pose,int hold){
 #include "../plane47/anchor.h"
 #include "../common51/view.h"
 #include "../level56/straight.h"
-#include "../width57/rear.h"
 static __attribute__((noinline)) void drawShared46(int k,int heading,int width,int height,
                                                      int ray,int front,int id,int pivot){
     int distance=rival.s-car.s;
@@ -213,7 +212,7 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
         tail=-rnd(outPC*z,2);
     }
     int large=pd<256||((pc||tail)&&pd<384);
-    // Identical inverse magnification for the whole uploaded player pose.
+    // Keep the whole rival at one scale, including both ends of the car.
     matrix(31,pd);
     obj[126].d=pc;
     Pos47 on=anchor47(model,q,k,heading,front,z,0,0,0,center,level);
@@ -279,7 +278,6 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
         if(tile==512)tile=240;
     }
     if(items==start)return;
-    if(amount && mag(q)>9 && Y>9)queueWidth57(start,items,model,pose,mx,amount);
     cameraSample44[8]=cx;cameraSample44[9]=cy;
     cameraSample44[10]=W;cameraSample44[11]=Y;
     prepare46(model,pose,hold);

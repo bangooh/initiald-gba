@@ -1,4 +1,4 @@
-// GBA Direct Sound A. Timer 0 clocks 264 samples per frame, timer 1
+// GBA Direct Sound B. Timer 0 clocks 264 samples per frame, timer 1
 // counts consumed samples. Timers 2/3 and the VBlank raster path stay independent.
 typedef signed char pcm8;
 typedef struct { unsigned offset, length, param; } Clip;
@@ -22,14 +22,16 @@ static struct {
 #endif
 #endif
 
+// Keep DMA2 paired with FIFO B on cores that bind DMA requests by channel.
+// DMA1 is reserved for the scanline renderer.
 static void directDma(unsigned start){
     volatile u32 *d=(volatile u32*)0x040000c8;
     REG(0xd2)=0;
-    d[0]=(u32)(streamRing+start);d[1]=0x040000a0;d[2]=0xb6400004;
+    d[0]=(u32)(streamRing+start);d[1]=0x040000a4;d[2]=0xb6400004;
 }
 static void soundInit(void){
     if(music.enabled)return;
-    REG(0x84)=0x80;REG(0x80)=0;REG(0x82)=0x0b04;
+    REG(0x84)=0x80;REG(0x80)=0;REG(0x82)=0xb008;
     music.enabled=1;music.score=music.effect=music.engine=music.skid=-1;
     // Initial DMA reads the zeroed BSS while profiles and the first page load.
     // Reserve five blocks (1320 samples). Live race queue depth is unchanged.
