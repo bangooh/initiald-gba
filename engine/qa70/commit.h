@@ -8,7 +8,7 @@ static void nativeCar71(Obj *o,int rate,int request){
     o->b=(o->b&0x8000)|((o->b+(big?16:8)+(rate>>7))&511)|((rate&128)?4096:0);
 }
 static __attribute__((noinline)) void commit70(void){
-    unsigned used=usedMatrices57()|0x80000001u;
+    unsigned used=usedMatrices68()|0x80000001u;
     int avail=1,pressure=-1;
     for(int i=0;i<stretchCount70;++i){
         Stretch70 *q=stretch70+i;Obj *o=obj+q->slot;int rate=q->rate;

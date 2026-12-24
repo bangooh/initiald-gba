@@ -4,7 +4,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 DISC = '9be8db03c0f75415373937545786ac6f6b9d12627f0f0584ff9f2f5cd414cf8e'
-ROM = '745e3f1a15a239319b5e4e23c5152b3525830d0ecca870865351d5d3e86471e6'
+ROM = '53f43d806fa159fa55f0cadeb88e91a11b9629b90f37d99a5cffae4e1f35580a'
 
 def pack(disc, image, output):
     header = b'IDGT080\x01' + os.urandom(32) + os.urandom(12)

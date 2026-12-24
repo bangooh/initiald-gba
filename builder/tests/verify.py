@@ -10,7 +10,7 @@ os.chdir(here)
 def sha(b):
     return hashlib.sha256(b).hexdigest()
 expected = rom.read_bytes()
-assert len(expected) == 33554432 and sha(expected) == '745e3f1a15a239319b5e4e23c5152b3525830d0ecca870865351d5d3e86471e6'
+assert len(expected) == 33554432 and sha(expected) == '53f43d806fa159fa55f0cadeb88e91a11b9629b90f37d99a5cffae4e1f35580a'
 before = sha(gd.read_bytes())
 assert before == '9be8db03c0f75415373937545786ac6f6b9d12627f0f0584ff9f2f5cd414cf8e'
 exe = Path('dist/Windows/InitialDRomBuilder-0.8.0.exe').read_bytes()

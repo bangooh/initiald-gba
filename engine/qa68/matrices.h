@@ -1,3 +1,10 @@
+// Trees and parked cars share the remaining affine matrices after the HUD.
+static __attribute__((noinline)) unsigned usedMatrices68(void){
+    unsigned used=0;
+    for(int i=0;i<items;i++)if(obj[i].a&256)used|=1u<<((obj[i].b>>9)&31);
+    return used;
+}
+
 // Conservative bound per 16-line strip, including the HUD. This is
 // R71 checks tree admission with the original parked-car boxes.
 // Then test the actual expanded boxes against the full line budget.
@@ -53,7 +60,7 @@ static __attribute__((noinline)) void commitTrees68(void){
         for(int j=0;j<queued68;j++)requests68[j].m=0;
         return;
     }
-    unsigned used=usedMatrices57()|0x80000001u;
+    unsigned used=usedMatrices68()|0x80000001u;
     int m=1;
     for(int j=0;j<queued68;j++){
         TreeRequest68 *q=requests68+j;

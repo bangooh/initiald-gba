@@ -13,13 +13,15 @@ static __attribute__((noinline)) int straight56(int heading,unsigned dt,int gap)
     int other=mag(route[j].curve),ahead=mag(route[next].curve);
     if(other>bend)bend=other;
     if(ahead>bend)bend=ahead;
-    int quiet=bend<=10 && mag(swing)<=4*256 && mag(lookYaw)<=5*256 && mag(heading)<=5*256;
+    // The player's steering can swing the camera on a straight road.
+    // Only the bend and the rival's heading should tilt the rival sprite.
+    int quiet=bend<=10 && mag(heading)<=5*256;
     if(gap){
         calm=0;
         target=quiet?256:0;
         return weight56=target;
     }
-    if(bend>=18 || mag(swing)>7*256 || mag(lookYaw)>8*256 || mag(heading)>9*256){
+    if(bend>=18 || mag(heading)>9*256){
         target=0;calm=0;
     }else if(!quiet)calm=0;
     else if(!target && ++calm>=6)target=256;

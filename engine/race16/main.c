@@ -1500,9 +1500,6 @@ static int splitPlayer46(void){return state!=MENU && BATTLE;}
 #include "../qa68/matrices.h"
 #include "../qa70/commit.h"
 static void render(void){
-#ifdef REAR57_H
-    width57.count=0;
-#endif
 #if !defined(DUSK_SIGN) && !defined(SUMMIT_TILES)
     for(int i=0;i<128;i++)obj[i].a=512;
 #endif
@@ -1554,11 +1551,8 @@ static void render(void){
     previousCount=items;
 #endif
     hud();
-#ifdef REAR57_H
-    if(width57.count)applyWidth57();
     if(queued68)commitTrees68();
     if(stretchCount70)commit70();
-#endif
 }
 static void loadArt(int menu){
     // Blank all layers to the black backdrop rather than using a white
@@ -1663,11 +1657,8 @@ static FAST void upload(void){
     if(vs29.active)twinUpload29();else if(BATTLE)rivalUpload();
     else if(ghost31Available()&&!ghostHidden31)ghostShape32();
     dma(obj,(void*)0x07000000,1024);
-#ifdef REAR57_H
     if(stretchCount70)restore70();
     if(queued68)restoreTrees68();
-    if(loan57)releaseWidth57();
-#endif
     if(mapDirty)dma(map,VR(0xf800),1280);
     if(state!=MENU){
 #ifndef DUSK_HUD

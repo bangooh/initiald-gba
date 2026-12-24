@@ -10,7 +10,9 @@ Take the AE86 down Akina at night. Try putting an inside wheel in the gutter thr
 
 The game runs natively on the GBA. Pick one of 35 cars from seven makes, choose a paint color and transmission, and follow a tuning course. Your driver card keeps your upgrades, race results and course records.
 
-**New on `main`** · Night races use a 54° headlight beam in both views. Roadside trees no longer leave dark patches on the lit pavement. In chase view, your rear plate shows the first three characters of your driver name. Enter `BANGO` and you'll see `BAN` on the car.
+**Audio and rival car update** · Music, engines and effects now play in VBA Next 1.0.2. Rival cars keep their proportions when you steer past them. If you built the game earlier, back up your save and rebuild with the updated [desktop builder](builder/README.md) or [source](BUILDING.md). The title still reads `v 0.8.0`.
+
+Night races use a 54° headlight beam in both views. Roadside trees no longer leave dark patches on the lit pavement. In chase view, your rear plate shows the first three characters of your driver name. Enter `BANGO` and you'll see `BAN` on the car.
 
 ## Pick a race
 
