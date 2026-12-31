@@ -10,13 +10,13 @@ os.chdir(here)
 def sha(b):
     return hashlib.sha256(b).hexdigest()
 expected = rom.read_bytes()
-assert len(expected) == 33554432 and sha(expected) == '00a2436b5bc1c92d5198d5607ff47d531d2b0a7d6e43f515174f4dcd3cfdcb9b'
+assert len(expected) == 33554432 and sha(expected) == 'bc4311a5fa6963350996e117a295559d86aed2fd9a4f17bcd70ba0634a94625e'
 before = sha(gd.read_bytes())
 assert before == '9be8db03c0f75415373937545786ac6f6b9d12627f0f0584ff9f2f5cd414cf8e'
-exe = Path('dist/Windows/InitialDRomBuilder-0.8.2.exe').read_bytes()
+exe = Path('dist/Windows/InitialDRomBuilder-0.8.3.exe').read_bytes()
 app = Path('dist/macOS/Initial D GBA ROM Builder.app/Contents')
-package = (app/'Resources/InitialD-082.idpkg').read_bytes()
-assert len(package) == 33554500 and package == Path('build/InitialD-082.idpkg').read_bytes()
+package = (app/'Resources/InitialD-083.idpkg').read_bytes()
+assert len(package) == 33554500 and package == Path('build/InitialD-083.idpkg').read_bytes()
 assert exe.count(package)==1 and Path('build/driver').read_bytes().count(package)==1
 assert expected not in exe and expected not in package
 report = dict(verification='Linux host integration tests on the shared C and Zig code',gd_sha256=before,
@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory(prefix="이니셜 D ' test ") as temp:
     (base/'MacOS').mkdir()
     (base/'Resources').mkdir()
     shutil.copy2('build/MacOS/builder',base/'MacOS/builder')
-    shutil.copy2(src,base/'Resources/InitialD-082.idpkg')
+    shutil.copy2(src,base/'Resources/InitialD-083.idpkg')
     test('app-resource-lookup',cli=True)
     test('same-name',9,existing=True)
     test('wrong-extension',10,ext='.sav')

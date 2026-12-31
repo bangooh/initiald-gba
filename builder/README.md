@@ -1,4 +1,4 @@
-# Initial D GBA desktop builder 0.8.2
+# Initial D GBA desktop builder 0.8.3
 
 This offline utility follows the workflow of Bangoo’s Diablo GBA ROM Builder. To use a packaged build, see [English](README-EN.txt) or [한국어](README-KO.txt). The source tree contains no GD image, encrypted package or ROM. To build the game itself, follow the [source build guide](../BUILDING.md).
 
@@ -11,12 +11,12 @@ Use a fresh directory on Linux with Zig 0.15.2, a C compiler, GNU binutils, Pyth
 ```sh
 export ZIG="$(command -v zig)"
 mkdir -p build dist/Windows
-python3 -B package_data.py /private/gds-0033.chd /private/InitialD-GBA-v0.8.2.gba build/InitialD-082.idpkg
+python3 -B package_data.py /private/gds-0033.chd /private/InitialD-GBA-v0.8.3.gba build/InitialD-083.idpkg
 sh compile.sh host
 sh compile.sh windows
 sh compile.sh macos
-cp build/InitialDRomBuilder-0.8.2.exe dist/Windows/
-python3 -B tests/verify.py /private/gds-0033.chd /private/InitialD-GBA-v0.8.2.gba
+cp build/InitialDRomBuilder-0.8.3.exe dist/Windows/
+python3 -B tests/verify.py /private/gds-0033.chd /private/InitialD-GBA-v0.8.3.gba
 python3 -B release_zip.py
 ```
 

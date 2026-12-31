@@ -1,6 +1,11 @@
 #include "mode.h"
 #ifdef S30_FACES
-extern const u16 faces19[31][50*64];
+extern const u8 faces19[] __attribute__((aligned(4)));
+static __attribute__((noinline)) const u16 *portrait7(int id){
+    u16 *p=(u16*)0x03000800u;
+    decodeChunk(faces19,id,p);
+    return p;
+}
 enum { PORTRAIT_STRIDE30=50, PORTRAIT_START30=0 };
 #else
 extern const u16 faces19[31][4096];
@@ -16,7 +21,7 @@ static void writeAmount19(char *dst,int amount,int sign){
     *dst=0;
 }
 static void face19(int id,int x,int y){
-    const u16 *pic=faces19[id]+PORTRAIT_START30;
+    const u16 *pic=portrait7(id);
     borderBox(x-2,y-2,54,68,GOLD);
     for(int j=0;j<64;j++)
         for(int i=0;i<50;i++)screen[(y+j)*240+x+i]=pic[PORTRAIT_STRIDE30*j+i]&32767;

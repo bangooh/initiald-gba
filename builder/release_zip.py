@@ -13,11 +13,11 @@ if not __debug__:
 root = Path(__file__).resolve().parent
 dist = root / "dist"
 build = root / "build"
-outfile = dist / "InitialD-GBA-ROM-Builder-0.8.2.zip"
-windows = "Windows/InitialDRomBuilder-0.8.2.exe"
+outfile = dist / "InitialD-GBA-ROM-Builder-0.8.3.zip"
+windows = "Windows/InitialDRomBuilder-0.8.3.exe"
 app = "macOS/Initial D GBA ROM Builder.app/Contents/"
 mac = app + "MacOS/builder"
-payload = app + "Resources/InitialD-082.idpkg"
+payload = app + "Resources/InitialD-083.idpkg"
 contents = [windows, mac, payload] + [app + n for n in (
     "Info.plist", "PkgInfo", "Resources/Builder.applescript", "_CodeSignature/CodeResources")]
 members = {name: dist / name for name in contents}
@@ -28,7 +28,7 @@ def digest(buf):
 
 results = json.loads((build / "results.json").read_text())
 assert results["passed"] == len(results["tests"]) >= 26
-assert results["rom_sha256"] == "00a2436b5bc1c92d5198d5607ff47d531d2b0a7d6e43f515174f4dcd3cfdcb9b"
+assert results["rom_sha256"] == "bc4311a5fa6963350996e117a295559d86aed2fd9a4f17bcd70ba0634a94625e"
 assert results["gd_sha256"] == "9be8db03c0f75415373937545786ac6f6b9d12627f0f0584ff9f2f5cd414cf8e"
 for platform_name in ("win", "mac"):
     check = subprocess.check_output([sys.executable, "-B", f"tests/{platform_name}_check.py"], cwd=root)
@@ -40,11 +40,11 @@ for name, path in members.items():
     data = path.read_bytes()
     expected[name] = digest(data)
     if name.endswith(".txt") and name.startswith("README"):
-        assert all(s.encode() in data for s in ("0.8.2", results["rom_sha256"], results["gd_sha256"]))
+        assert all(s.encode() in data for s in ("0.8.3", results["rom_sha256"], results["gd_sha256"]))
     if name == payload:
-        assert len(data) == 33554500 and data.startswith(b"IDGT082\x01")
+        assert len(data) == 33554500 and data.startswith(b"IDGT083\x01")
     else:
-        for unwanted in ("Initial D GBA Tour", "InitialD-GBA-Tour", "INITIAL D GBA TOUR", "0.8.1"):
+        for unwanted in ("Initial D GBA Tour", "InitialD-GBA-Tour", "INITIAL D GBA TOUR", "0.8.1", "0.8.2"):
             if name == windows:
                 assert unwanted.encode("utf-16-le") not in data
             else:

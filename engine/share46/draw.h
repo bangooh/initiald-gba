@@ -13,6 +13,20 @@
 #include "../color46/plate/plate46.h"
 static inline void peerPaint29(volatile u16*,unsigned,unsigned,unsigned);
 static unsigned peerColor54;
+#include "asset9.h"
+// The common W5 body is the predictor. A fresh chase-car pose restores
+// the 9 m depth-corrected image BEFORE lamps, steering, and wheel phases.
+static __attribute__((noinline)) void unproject9(unsigned index,u8 *dst){
+    const unsigned short *op=patch9+pose9[index];
+    unsigned p=0;
+    for(;;){
+        unsigned v=*op++;
+        if(!v)return;
+        p+=v>>6;
+        unsigned k=v&63;
+        if(k)dst[p-1]=dict9[k];
+    }
+}
 // The course tile staging area is free after loadArt, except for gauge data.
 // Leave both the player's 10 KiB canvas and the road/credits scratch intact.
 #define canvas46 (objectImage+3072)
@@ -26,37 +40,13 @@ static FAST void clear46(const u16 *list,u8 *dst){
         "2: stmia r4!,{r0-r3}\n\tsubs r5,r5,#1\n\tbne 2b\n\tb 1b\n\t3:"
         : "+&r"(list) : "r"(dst) : "r0","r1","r2","r3","r4","r5","cc","memory");
 }
-extern const u32 lightRuns48[];
-// Each nonzero byte names a frequent (pixel delta, old palette index).
-// 255 carries the literal pair. Restore the exact previous lamp pixels.
-static FAST __attribute__((naked)) void repair48(u8 *dst,const u8 *p,const u16 *lut){
-    __asm__ volatile(
-        "sub r0,r0,#1\n"
-        "1: ldrb r3,[r1],#1\n"
-        "cmp r3,#0\n"
-        "bxeq lr\n"
-        "cmp r3,#255\n"
-        "movne r3,r3,lsl #1\n"
-        "ldrhne r3,[r2,r3]\n"
-        "ldrbeq r3,[r1],#1\n"
-        "ldrbeq r12,[r1],#1\n"
-        "orreq r3,r3,r12,lsl #8\n"
-        "and r12,r3,#255\n"
-        "add r0,r0,r12\n"
-        "mov r3,r3,lsr #8\n"
-        "cmp r3,#255\n"
-        "strbne r3,[r0]\n"
-        "b 1b\n"
-    );
-}
 static inline void restore46(int model,int pose){
-    const u16 *lut=(const u16*)(lightRuns48+1855);
-    const u8 *p=(const u8*)(lut+255)+lightRuns48[model*53+pose];
-    repair48(canvas46,p,lut);
+    (void)model;(void)pose;undoPeer9(canvas46);
 }
 static __attribute__((noinline)) void decode46(int model,int pose,int lock,int lights){
     clear46(clearRuns46+clearOffset46[model*53+pose],canvas46);
     bodyShared46(playerArt20+playerPose20[model][pose],rivalWords46,rivalQuad46,canvas46);
+    unproject9(model*53+pose,canvas46);
     applyBody46(model,pose,lock,lights,canvas46);
     if(mode19!=QUICK && mode19!=LINK_VS29)plate46(preset43(),pose,canvas46);
 }
@@ -69,6 +59,13 @@ static inline void paint46(volatile u16 *pal,int preset,unsigned lights){
 }
 static __attribute__((noinline)) void copyRival30(void){
     int model=rivalModel54();
+    if(frontView){
+        dma(canvas46,VR(0x13000),4096);
+        volatile u16 *pal=(volatile u16*)0x05000200;
+        if(mode19==LINK_VS29)peerPaint29(pal,model,peerColor54,rival.lamps|(!!night<<1));
+        else paint46(pal,preset43(),rival.lamps|(!!night<<1));
+        return;
+    }
     if(!((rival.shown^tag41())&~(1023<<8))){
         const u32 *ops=tire46+tireOffset46[model][rival.pose];
         for(;;){
@@ -98,7 +95,8 @@ static __attribute__((noinline)) void prepare46(int model,int pose,int hold){
     if(hold)lock=((rival.shown>>18)&31)-8;
     unsigned phase=chooseSpin46(model,pose,lock,motion41.front,&spin)&31;
     if(spin.rear)phase|=spinPhase25(motion41.rear,SPIN_REAR25)<<5;
-    motion41.key=(int)phase+((lock+8)<<10);
+    // Tag the camera so a stationary car cannot reuse the other lens.
+    motion41.key=(int)phase+((lock+8)<<10)+(!frontView<<15);
     rival.pose=pose;
     int next=tag41();
     if(rival.shown==next)return;
@@ -121,11 +119,13 @@ static __attribute__((noinline)) void prepare46(int model,int pose,int hold){
 #include "../common51/view.h"
 #include "../common51/turn80.h"
 #include "../level56/straight.h"
+#include "project7.h"
+#include "low9.h"
 static int yieldedT2;
 static __attribute__((noinline)) void drawShared46(int k,int heading,int width,int height,
                                                      int ray,int front,int id,int pivot){
     int distance=rival.s-car.s;
-    int depth=distance;
+    (void)width;(void)height;int depth=distance;
     unsigned dt=(unsigned)car.frames-last45.tick;
     int gap=last45.key!=id+1+front*128 || dt>1;
     int pose=chooseView51(k,heading,ray,front,id,&depth);
@@ -154,7 +154,7 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
     int threshold=courseId>=16?59:56;
     if(link)tight=(late>=(held46>=2?threshold:44) && late<160) ||
                 (car.frames==1 && pose==prev);
-    int hold=(!front||link) && changed && rival.shown>=0 && mag(pose-prev)<=((link && courseId<16)?6:4) &&
+    int hold=(!front||link) && changed && rival.shown>=0 && mag(pose-prev)<=(link?6:4) &&
              line<160 && (tight || (line>=(bent?49:54) && held46<3) ||
              (dirty && line>=42 && copyCycles>=460 && !held46));
     // A continuous rear pass needs a bounded catch-up step. If a new
@@ -171,69 +171,58 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
             pose=track80(prev,pose);
         }
     }
+    // At close range a stale body pointing into the opposite lane is
+    // costlier than waiting on small same-side steering changes.
+    if(front && distance<5*4096 && (pose-26)*(prev-26)<=0 &&
+       mag(pose-prev)>=3 && late<54)hold=0;
     held46=hold && (link || pose!=prev)?held46+1:0;
     if(hold)pose=prev;
     int model=rivalModel54();
+    if(front){drawLow9(model,pose,heading,distance);return;}
     const Layout46 *image=&layout46[model][pose];
     const Parts46 *p=&parts46[image->key];
     if(items+p->count>128)return;
     int w=image->x1-image->x0+1,h=image->y1-image->y0+1;
     int q=pose-26;
-    int pd;
-    if(!front)pd=zoom51(depth,id,model);
-    else{
-        int H=clamp(height,32,960);
-        int fromWidth=(clamp(width,0,2000)*h+(w>>1))/w;
-        H=clamp(H+clamp((fromWidth-H)/2,-(H>>4),H>>4),32,960);
-        // R69 readability adjustment, after the original projected extent.
-        // No change through 5 m. Ease up to 15% at 9 m and 20% at 17 m.
-        // One uniform scale before the width cap and tyre anchor.
-        int mid69=clamp(distance-5*4096,0,4*4096);
-        int far69=clamp(distance-9*4096,0,8*4096);
-        int gain69=(mid69*1228+far69*205+16384)>>15; // Q12
-        H=clamp(H+((H*gain69+2048)>>12),32,960);
-        if(w*H>1984*h)H=1984*h/w;
-        pd=clamp(factor45(h,H,0),128,30000);
-    }
+    int pd,pa,zx;
+    pd=zoom51(depth,id,model);
     // R71. Fade in on the outer road, before the body reaches the
     // edge. Use the centre of the 3D car, never the clipped OBJ bounds.
     int flank=clamp((mag(cameraSample44[3]-120*256)-40*256)>>5,0,256);
-    if(flank){
-        if(front){
-            flank=(flank*clamp((9*4096+1024-distance)>>5,0,256)+128)>>8;
-            // Continue the zoom as the near axle plane recedes below
-            // the screen. Leave headroom in every affine double-size box.
-            int close=clamp((4*4096-distance)>>4,0,256);
-            pd-=rnd(clamp(pd-148,0,88)*close*flank,16);
-        }else if(pd==minPd51[model]){
+    if(flank && !front){
+        if(pd==minPd51[model]){
             // R51 uses 28 inverse-scale units per half metre, ~74 Q12 units each.
             int close=clamp(((pd-256)*74-depth)>>4,0,256);
             pd-=rnd(24*close*flank,16);
         }
     }
-    int z=pd<=2048?(int)div45(65536,pd):65536/pd;
-    int W=(w*z+128)>>8,Y=(h*z+128)>>8;
-
-    int a=radius45(4096,pd),b=1+radius45(4095,pd);
+    pa=pd;
+    int z=front?inverse7(pd):(pd<=2048?(int)div45(65536,pd):65536/pd);
+    zx=front?inverse7(pa):z;
+    int W=(w*zx+128)>>8,Y=(h*z+128)>>8;
+    int a=radius45(4096,pa),b=1+radius45(4095,pa);
     int span=a+b;
     int center=p->rect[0].x*8+48,level=p->rect[0].y*8+32;
-    int amount=straight56(heading,dt,gap);
-    int slope=slope56(model,q,Y,amount);
-    int pc=rnd(rnd(8*slope,5)*pd,14);
-    int slant=-rnd(pc*z,2);
-    int edge=q<0?b:-a,tail=slant;
-    if(slope && mag(q)>10 && !mastWindow43(courseId,car.s)){
-        int gain=8+clamp(mag(q)-10,0,13);
-        int outPC=rnd(rnd(gain*slope,5)*pd,14);
-        matrix(0,pd);
-        obj[2].d=outPC;
-        tail=-rnd(outPC*z,2);
+    Pos47 on={0};
+    int pc,tail,slant,edge;
+    {
+        int amount=straight56(heading,dt,gap);
+        int slope=slope56(model,q,Y,amount);
+        pc=rnd(rnd(8*slope,5)*pd,14);
+        slant=-rnd(pc*z,2);
+        edge=q<0?b:-a;tail=slant;
+        if(slope && mag(q)>10 && !mastWindow43(courseId,car.s)){
+            int gain=8+clamp(mag(q)-10,0,13);
+            int outPC=rnd(rnd(gain*slope,5)*pd,14);
+            matrix(0,pd);
+            obj[2].d=outPC;
+            tail=-rnd(outPC*z,2);
+        }
+        on=anchor47(model,q,k,heading,front,z,slant,tail,edge,center,level);
     }
-    int large=pd<256||((pc||tail)&&pd<384);
-    // Keep the whole rival at one scale, including both ends of the car.
+    int large=pa<256||pd<256||((pc||tail)&&pd<384);
     matrix(31,pd);
-    obj[126].d=pc;
-    Pos47 on=anchor47(model,q,k,heading,front,z,slant,tail,edge,center,level);
+    obj[124].d=pa;obj[126].d=pc;
     int yPos=on.y+pivot;
     if(!front && depth> -4096 && depth<15*4096){
         int d=depth+4096;
@@ -246,28 +235,46 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
     // GROUND081: settle the chase rival before the stock suspension pass.
     if(!front && depth> -8192 && depth<8192)
         yPos=settle81(yPos,on.frontY+pivot,on.rearY+pivot,on.rearRow+pivot,depth);
-    int motion71=motion51(model,pose,z,front);
-    if(front && flank){
-        // Match the visible front tyre to its own road row. A mean of
-        // both axles is unstable once the rear leaves the ground plane.
-        const GripShape21 *g=shapes21+model;
-        const Patch47 *pt=pivot47[model][mag(q)];
-        int hand=q<0?-1:1;
-        int across=hand*g->halfTrack;
-        int d=distance+g->front-rnd(across*heading*9,17);
-        Ground44 tyre=section44(d,0,2);
-        int u=1024+hand*(pt->u+pt->du);
-        int v=pt->v+pt->dv;
-        int ax=rnd((u-center*16)*z,4);
-        int ay=rnd((v-level*16)*z,4);
-        int target=tyre.y-ay-rnd(incline47(ax,slant,tail,edge*256,-hand),14);
-        target-=rnd(motion71,1);
-        yPos+=rnd((target-yPos)*flank,8);
+    if(!front){
+        yPos+=motion51(model,pose,z,front);
+        yPos-=hillCar(cameraSample44[12]-horizon*256);
     }
-    yPos+=motion71;
-    yPos-=hillCar(cameraSample44[12]-horizon*256);
     int mx=(on.x+128)>>8,my=(yPos+128)>>8;
-    int cx=mx+rnd((image->x0+image->x1+1-center*2)*z,9);
+    // W7: map the source pose at the settled near rear contact. Both
+    // views keep their W5 road, pitch, heave and suspension calculation.
+
+    if(!front && depth>0 && depth<71270){
+        int n=mag(q),hand=q<0?-1:1;
+        Plane7 f=project7(q,model,pd,depth,pc,tail==slant?pc:(i16)obj[2].d);
+        const Patch47 *pt=&pivot47[model][n][1];
+        // At a centered view use the axle midpoint. Avoid a switch of
+        // visible wheel at q=0 or during the first few steering steps.
+        int amount7=n<4?n*64:256;
+        int u=1024+hand*(pt->u+((pt->du*amount7+128)>>8))-center*16;
+        int v=pt->v+((pt->dv*amount7+128)>>8)-level*16;
+        int ax=(u*z+8)>>4,oldZ=z;
+        int before=incline47(ax,slant,tail,edge*256,-hand);
+        pa=f.pa;pd=f.pd;
+        zx=inverse7(pa);z=inverse7(pd);
+        a=radius45(4096,pa);b=1+radius45(4095,pa);span=a+b;
+        edge=q<0?b:-a;
+        slant=-rnd(f.body*z,2);
+        tail=slant;
+        obj[124].d=pa;obj[126].d=f.body;obj[127].d=pd;
+        if(f.end!=f.body && !mastWindow43(courseId,car.s)){
+            tail=-rnd(f.end*z,2);
+            obj[0].d=pa;obj[1].d=0;obj[2].d=f.end;obj[3].d=pd;
+        }
+        int nx=(u*zx+8)>>4;
+        int after=incline47(nx,slant,tail,edge*256,-hand);
+        // Round once per axis, after applying the correction to the
+        // subpixel W5 anchor. Keep the live road correction in yPos.
+        mx=(on.x+ax-nx+128)>>8;
+        my=(yPos+rnd(v*(oldZ-z),4)+rnd(before-after,14)+128)>>8;
+        W=(w*zx+128)>>8;Y=(h*z+128)>>8;
+        large=pd<384 && (slant || tail);
+    }
+    int cx=mx+rnd((image->x0+image->x1+1-center*2)*zx,9);
     int cy=my+rnd((image->y0+image->y1+1-level*2)*z,9);
     // During an overtake a new source pose can move the silhouette
     // across the screen edge before the projected vehicle has left.
@@ -290,17 +297,18 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
     for(int i=0;i<p->count;i++){
         Rect46 r=p->rect[i];
         int rw=r.w*8,rh=r.h*8;
-        int dx=i<3?(i-1)*span:rnd((r.x*8+rw/2-center)*z,8);
+        int dx=i<3?(i-1)*span:rnd((r.x*8+rw/2-center)*zx,8);
         int dy=i<3?0:rnd((r.y*8+rh/2-level)*z,8);
         if(i>=3){
-            if(r.x*8==center+48)dx=span+b+radius45(rw*128,pd);
-            if(r.x*8+rw==center-48)dx=-span-a-1-radius45(rw*128-1,pd);
+            if(r.x*8==center+48)dx=span+b+radius45(rw*128,pa);
+            if(r.x*8+rw==center-48)dx=-span-a-1-radius45(rw*128-1,pa);
             if(r.y*8==level+32)dy=1+radius45(8191,pd)+radius45(rh*128,pd);
             if(r.y*8+rh==level-32)dy=-radius45(8192,pd)-1-radius45(rh*128-1,pd);
         }
         // The two vertical displacements meet on the same source column.
         int rear=tail!=slant && (q<0?dx>=edge:dx<edge);
         int shift=slant*dx+(rear?(tail-slant)*(dx-edge):0);
+        if(front)shift-=(slant-tail)*edge;
         int x=mx+dx,y=my+dy+rnd(shift,14);
         int rx=large?rw:rw/2,ry=large?rh:rh/2;
         if(x+rx>0&&x-rx<240&&y+ry>0&&y-ry<160){

@@ -177,20 +177,28 @@ static __attribute__((noinline)) int notice53(int host){
         if(f>=182){REG(0x50)=0xff;REG(0x54)=clamp(4+(f-181)*12/15,4,16);}
         report[0]=f;report[1]=MENU;report[2]=219;report[36]=offer53;
         report[37]=host;report[55]=music.underruns;
-        btn53();
-        result=pulse53(host,f);
-        audioPump(host?2:1);
+        int pressed=btn53();
+        if(wireless83){
+            // A disconnected challenger must not reach the proposal.
+            if((pressed&B)||!idle83()||silent83>=60)result=-1;
+            else result=f>=201&&silent83<=4;
+        }
+        else result=pulse53(host,f);
+        audioPump(host?(wireless83?3:2):1);
         if(result)break;
     }
     videoBlank();stopRaster();DISPLAY=0;REG(16)=0;
     release53();chimeLeft53=0;music.paused=0;
+    if(wireless83&&result!=1&&host)decline84();
     if(result!=1&&host){
         REG(0x50)=REG(0x54)=0;meter.valid=0;shownSignal=-1;
         v3Upload();if(nextSignal!=26)uploadSignal();
         dma(map,VR(0xf800),1280);raster53();DISPLAY=night?NIGHT_DISPLAY:0x1741;
         state=RUN;data();return 0;
     }
-    setBitmap();music.effect=-1;menuAudio(M_SELECT);
+    setBitmap();
+    if(wireless83){music.paused=host;return result==1;}
+    music.effect=-1;menuAudio(M_SELECT);
     if(result!=1)return 0;
     allow53=0;vs29.mode=offer53;return 1;
 }
@@ -208,7 +216,13 @@ static int challenge53(void){
     }
     release53();return 0;
 }
+static int listen84(void);
 static int listen53(void){
+    if(allow53==2){
+        int changed=listen84();
+        if(!found84||muted84)allow53=0;
+        return changed;
+    }
     if(state!=RUN||vs29.active||!allow53){release53();return 0;}
     if(!discover53(0))return 0;
     if(!notice53(1))return 1;

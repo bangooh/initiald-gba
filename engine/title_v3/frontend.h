@@ -321,7 +321,9 @@ static void menuPaint(void){
     if(page==UI_DATA&&panel27){drawLoop27();return;}
     if(page==UI_DATA&&prefPanel34){paintPref34();return;}
     if(page==UI_MODE){drawMode19(mode19,buntaOK(),points19);
-        if(allow53){fillBox(0,131,240,13,NAVY);centerText(120,133,"ACCEPTING CHALLENGERS",NORMAL,GOLD);}
+        if(found84){fillBox(0,131,240,13,NAVY);
+            centerText(120,133,muted84?"AUTO OFF   SELECT FOR LINK":"WIRELESS   ACCEPTING CHALLENGERS",NORMAL,GOLD);}
+        else if(allow53){fillBox(0,131,240,13,NAVY);centerText(120,133,"ACCEPTING CHALLENGERS",NORMAL,GOLD);}
         return;}
     if(page<=UI_DELETE){saveSelect();return;}
 #ifdef S31_PANEL
@@ -835,6 +837,14 @@ static __attribute__((noinline)) int handleMenu(int hit){
 }
 #include "../visit43/owner.h"
 static void openDriverMenu(void){
+    int checked84=0;
+    if(allow53==2)allow53=0;
+    if(!reserved84){
+        leave83(0);
+        found84=muted84=solo84=intrusion84=0;
+        wait84=retry84=0;
+        choice84=rematch32?vs29.mode:6|DAYLIGHT29|SPEEDUP29|BODY29;
+    }
     recordPage37=recordRow37=0;
     prefPanel34=0;options34=0;music.pick=(int)getPref34(GLOBAL_SONG34);
     hills34=(u8)getPref34(GLOBAL_HILLS34);
@@ -893,6 +903,7 @@ static void openDriverMenu(void){
 #ifdef DUSK_AUDIO
             menuAudio(page<UI_MODE?M_TYPE:M_SELECT);
 #endif
+            if(page!=UI_MODE&&wireless83)leave83(0);
             menuPaint();
 #ifdef DUSK_AUDIO
             audioPump(1);
@@ -947,8 +958,14 @@ static void openDriverMenu(void){
             continue;
         }
         report[58]=0;
-        // Wait for a real input, including after returning from Link.
-        if(page==UI_MODE && (hit&SELECT)){
+        if(page==UI_MODE&&!allow53&&!wireless83&&!muted84&&!retry84&&(!checked84||found84)){
+            detect84();checked84=1;
+            if(found84)redraw=1;
+        }
+        // Never require a search, a host pick or a join button.
+        int connected84=page==UI_MODE&&!hit&&found84?seek84():0;
+        if(connected84<0)redraw=1;
+        if(page==UI_MODE && ((hit&SELECT)||connected84>0)){
             if(lobby29())break;
             redraw=1;continue;
         }
@@ -971,6 +988,10 @@ static void openDriverMenu(void){
     restoreGhost43();
 #endif
     presentRace(accepted,vs29.active||direct);
+    if(!vs29.active&&found84&&!muted84&&!allow53){
+        detect84();
+        if(found84)allow53=2;
+    }
 #endif
     DISPLAY=0;
 }

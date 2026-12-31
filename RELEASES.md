@@ -1,3 +1,68 @@
+# Initial D GBA v0.8.3
+
+[한국어](#v083-한국어) · [Link Battle controls](README.md#link-battle) · [링크 배틀 조작법](README.ko.md#링크-배틀) · [Build guide](BUILDING.md) · [빌드 안내](BUILDING.ko.md)
+
+## v0.8.3 English
+
+### Two-player racing
+
+- Try automatic matching with two GBA Wireless Adapters. Both systems start looking for a match at **Select Mode**. To let a friend join while you race solo, leave entry enabled. **SELECT → Link Battle → L** toggles wireless entry.
+- The GBA Link Cable still works. Press **SELECT** at **Select Mode**, then **A** to connect. For a cable challenge, the solo driver enables entry with **L** before starting and the challenger presses **R** in the lobby.
+- Both players must press **START** at **MATCH FOUND**. Release a held START first. **B** backs out. Declining a wireless challenge resumes the solo run. A cable challenge ends the solo run after the banner, before confirmation.
+- Use the same build on both systems. Link Battles start from the grid and do not change driver records. Either player can cancel with **START + SELECT**.
+
+### Rival cars and scenery
+
+- Re-rendered all 35 rival cars from 3D models at 53 angles per view. The 9 m reference distance sets the artwork’s perspective. Cars still change size with distance. Chase view uses depth information to correct the car’s proportions as it turns.
+- Bumper view uses a 0.98 m camera height. A single sprite now rotates as one body, reducing the bend between the front and rear during a pass. Wheel contact points and road elevation guide placement. At very close range, the side and rear can still look stretched.
+- Tall hills retain more of their ridgeline. Fences follow the top of a retaining wall or the shoulder, keeping the mesh out of the repeating top row. Trees and shrubs follow the slope more closely as the road rises and falls.
+- Adjusted how the game schedules background updates, tire and collision effects, and audio mixing during Link Battles. Heavy scenes can defer a background update by one frame.
+
+## v0.8.3 한국어
+
+### 2인 대전
+
+- GBA 무선 어댑터를 두 본체에 하나씩 장착하면 **모드 선택**부터 자동으로 상대를 찾습니다. 난입을 허용하면 1인 주행 중에도 뒤늦게 들어온 상대의 도전을 받을 수 있습니다. **SELECT → 링크 배틀 → L**로 무선 자동 매칭을 켜거나 끄세요.
+- 기존 GBA 링크 케이블은 **모드 선택**에서 **SELECT**를 누른 뒤 **A**로 연결합니다. 유선 난입은 먼저 달릴 쪽이 출발 전 **L**로 허용하고 도전자가 로비에서 **R**을 누르면 됩니다.
+- **MATCH FOUND**에서 두 사람 모두 **START**를 새로 눌러야 출발합니다. 누르고 있었다면 놓았다가 다시 누르세요. **B**로 거절할 수 있습니다. 무선은 거절하면 기존 주행을 이어갑니다. 유선은 난입 안내가 끝나면 양쪽 확인 전에 1인 주행이 종료됩니다.
+- 두 본체에 같은 빌드를 사용하세요. 링크 배틀은 출발선에서 새로 시작하는 친선 경기로 드라이버 기록에 반영되지 않습니다. 대전 중 **START + SELECT**로 취소할 수 있습니다.
+
+### 상대차와 배경
+
+- 35차종의 상대차를 시점별로 53개 각도에서 3D로 다시 렌더링했습니다. 원화의 기준 거리는 9m이며 주행 중에는 실제 거리에 따라 크기가 달라집니다. 리어뷰에서는 3D 깊이 정보를 이용해 회전할 때 차체 비율을 보정합니다.
+- 범퍼뷰는 카메라 높이를 0.98m로 맞췄습니다. 차체 전체를 스프라이트 하나로 회전시켜 추월할 때 앞뒤가 따로 꺾여 보이던 현상을 줄였습니다. 앞뒤 바퀴의 접지점과 노면 높이에 맞춰 배치합니다. 아주 가까운 거리에서는 옆면이나 후면이 길어 보일 수 있습니다.
+- 높은 산의 능선이 일자로 잘려 보이는 현상을 줄였습니다. 철망이 화면 위로 늘어나지 않도록 배경의 맨 윗줄을 비우고 옹벽 윗선이나 갓길을 따라 배치했습니다. 경사가 바뀔 때 갓길 나무와 관목이 뜨지 않도록 밑동 높이도 보정했습니다.
+- 링크 배틀에서 배경 갱신, 타이어와 충돌 효과음 처리, 오디오 믹싱 시점을 조정했습니다. 부하가 클 때는 배경 일부를 다음 프레임에 갱신합니다.
+
+## v0.8.3 verification
+
+**mGBA 0.10.5** · [Tested build / 기준 빌드](#v083-rom)
+
+| Test / 시험 | Scope / 범위 | Result / 결과 |
+| --- | --- | --- |
+| Simulated wireless · bumper view / 모의 무선 범퍼뷰 추종 | 62 × 1,583 ticks | 98,146 synchronized ticks · 0 missed frames |
+| Simulated wireless · camera changes / 모의 무선 시점 전환 | 62 × 563 ticks | 34,906 synchronized ticks · 0 missed frames |
+| Rival art / 상대차 원화 | 35 models × 53 angles | 1,855 bumper sprites decoded · 0 mask differences |
+| Solo Myogi / 묘기 1인 완주 | Street battle / 대전 · Time Attack Free Run / 프리런 | 11,246 / 11,138 ticks · win and time verified after reboot |
+
+The 62 conditions cover legal weather and time combinations across nine courses in both directions. These were opening runs with two emulator instances, including countdown and cancellation. Across both sets, no consecutive race screens were identical in 220,472 comparisons. There were no extra synchronization waits after startup or audio tick discrepancies. A separate driving test covered one condition per car. In an extra tight-turn test at roughly 3 m, the projected rear contact point differed from the road by up to 2.64 px.
+
+62조건은 9개 코스 양방향의 허용 날씨와 시간대 조합입니다. 두 에뮬레이터로 출발 카운트와 취소 처리를 포함한 초반 구간을 시험했습니다. 두 시험의 주행 화면을 연속으로 220,472쌍 대조해 완전히 같은 화면은 0쌍이었습니다. 초기 연결 후 추가 동기화 대기와 오디오 틱 차이는 모두 0회였습니다. 35차종은 별도로 한 조건씩 주행했습니다. 약 3m 거리에서 급회전한 추가 시험에서는 후륜 기준점과 노면의 세로 차이가 최대 2.64px 남았습니다.
+
+**Hardware testing is pending.** Wireless is experimental. These results do not establish physical adapter performance, full races in all 62 conditions or every car and condition pairing. Back up your 128 KiB Flash save and boot from power-on.
+
+**실기와 실제 무선 어댑터는 아직 검증하지 않았습니다.** 무선은 시험 기능입니다. 62조건을 모두 완주하거나 35차종을 모든 조건과 조합한 결과는 아닙니다. 업데이트 전 128 KiB 플래시 세이브를 백업하고 전원을 켠 상태부터 시작하세요.
+
+### v0.8.3 ROM
+
+`InitialD-GBA-v0.8.3.gba` · 32 MiB · SHA-256
+
+```text
+bc4311a5fa6963350996e117a295559d86aed2fd9a4f17bcd70ba0634a94625e
+```
+
+---
+
 # Initial D GBA v0.8.2
 
 [한국어](#v082-한국어) · [Build guide](BUILDING.md) · [빌드 안내](BUILDING.ko.md)
@@ -125,7 +190,7 @@ All 174 repeated frames held the previous screen intact. Two separate battle str
 
 ---
 
-# Initial D GBA Tour v0.8.0
+# Initial D GBA v0.8.0
 
 [Build instructions / 빌드 안내](https://github.com/bangooh/initiald-gba/blob/7776b083b01032a64786aaf07581e01f1588559f/README.md) · [Reimagined source revision](https://github.com/distilledorion-sketch/Initial-D-Arcade-Stage-3-Reimagined/tree/3a5788319d0fbbef699b0913a80d0639711026fd)
 

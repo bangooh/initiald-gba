@@ -12,9 +12,9 @@ static __attribute__((noinline)) void tall70(int type,int x,int foot,int height,
     int target=height>64?64:height;
     int r=(target*w)>>6;
     if(x<=-r||x>=240+r)return;
-    if(height>64 && foot>horizon+10){
+    if(height>64 && foot>(horizon+10+hillDrop)){
         int projected=foot-(height-64);
-        foot=projected<horizon+10?horizon+10:projected;
+        foot=projected<(horizon+10+hillDrop)?(horizon+10+hillDrop):projected;
     }
     // Matrix zero is a placeholder until all other users have submitted.
     Stretch70 *q=stretch70+stretchCount70++;

@@ -3,6 +3,14 @@ __pycache__/
 *.py[cod]
 .venv/
 *.chd
+*.idpkg
+*.npz
+*.npy
+asset9.h
+lowdata.h
+lowmap.h
+lowpoints.h
+wheel7.h
 *.iso
 *.gdi
 *.cue

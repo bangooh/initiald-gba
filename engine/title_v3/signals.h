@@ -5,7 +5,7 @@
 #include "../announce26/art26.h"
 #endif
 #ifdef SUMMIT_TILES
-extern const u16 taArt[45900-88*88];
+extern const u16 taArt[] __attribute__((aligned(4)));
 #else
 extern const u16 taArt[45900];
 #endif
@@ -52,6 +52,19 @@ static void uploadSignal(void){
         shownSignal=nextSignal;return;
     }
 #endif
-    dma(nextSignal==27?timeUpArt:taArt+12+1024*nextSignal,VR(0xd000+(FREE-128)*32),2048);
+    if(nextSignal==27)dma(timeUpArt,VR(0xd000+(FREE-128)*32),2048);
+    else{
+        const u16 *keys=taArt+12+64*nextSignal;
+        const u32 *base=(const u32 *)(taArt+12+1664);
+        volatile u32 *v=(volatile u32 *)VR(0xd000+(FREE-128)*32);
+        unsigned count=64;
+        __asm__ volatile(
+            "1:\n\tldrh r12,[%0],#2\n\tadd r12,%3,r12,lsl #5\n\t"
+            "ldmia r12!,{r4-r7}\n\tstmia %1!,{r4-r7}\n\t"
+            "ldmia r12,{r4-r7}\n\tstmia %1!,{r4-r7}\n\t"
+            "subs %2,%2,#1\n\tbne 1b"
+            : "+&r"(keys),"+&r"(v),"+&r"(count)
+            : "r"(base) : "r4","r5","r6","r7","r12","cc","memory");
+    }
     shownSignal=nextSignal;
 }

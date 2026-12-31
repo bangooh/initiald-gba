@@ -66,7 +66,7 @@ static struct {
     int available[2],second,rpm,speed,gear,valid,changed,split;
     int oldSecond,oldRpm,oldSpeed,oldGear;
 } meter;
-static FAST void v3Char(u16 *buffer,int x,int y,int ch,int color){
+static FAST __attribute__((minsize)) void v3Char(u16 *buffer,int x,int y,int ch,int color){
     const u16 *p=v3Tiles.glyph[color][ch-32];
     // Each row is a 16-bit unit. Columns and digit cells are four pixels wide.
     int pos=((y>>3)*7+(x>>3))*16+(y&7)*2+((x>>2)&1);

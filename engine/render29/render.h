@@ -72,6 +72,7 @@ static __attribute__((noinline)) void twinDraw29(void){
     lean43.r=angle43(remote->roll,lean43.ir);
     motion41.steer=clamp(remote->lock,-8,8)*32;
     peerColor54=twinSeat29(other)->paint;
+    lowRemote9=remote;
     rivalDraw39(31+(int)otherCar29,remote->body);
 #else
     int gap=rival.s-car.s-(frontView?12288:7373);

@@ -39,6 +39,27 @@ static __attribute__((noinline)) void rivalDraw39(int id,int heading){
     if(point41(row,p.first,0)==-8000 && point41(row,p.first,1)==-7840)return;
     int f=q&4095;
     Ground44 center=section44(d,rival.x,front*2);
+    if(front){
+        // No obsolete R69 extent calculation. Keep the same visibility sentinel.
+        cameraSample44[0]=car.frames;cameraSample44[1]=d;
+        cameraSample44[2]=heading;cameraSample44[3]=center.x;
+        // Project a 2.75 m chord along the actual body onto the same road.
+        // Recover its yaw from two camera-space points, independent of pan.
+        int angle=clamp(heading,-55*256,55*256);
+        int dz=rnd(5632*sine12(23040-angle),15),dx=rnd(5632*sine12(angle),15);
+        Ground44 near8=section44(d-dz,rival.x-dx,2);
+        Ground44 far8=section44(d+dz,rival.x+dx,2);
+        int vx=clamp(far8.x-near8.x,-200000,200000);
+        int axis=((far8.x+near8.x)>>1)-120*256+ratioW5(vx*(clamp(d,0,21*4096)>>4),dz>>3);
+        int aim=bearingAngle51(clamp(axis,-131000,131000),34539);
+        int fallback=clamp(heading-car.path+(((yaw43(rival.s)-yaw43(car.s)+4096)&8191)-4096)*45/4,-23040,23040);
+        int mix=clamp((d-6144)>>4,0,256)*clamp((21*4096-d)>>7,0,256);
+        cameraSample44[4]=0;cameraSample44[5]=fallback+rnd((aim-fallback)*mix,16);
+        cameraSample44[7]=0;
+        cameraSample44[6]=center.s;cameraSample44[8]=-999;cameraSample44[12]=center.y;
+        drawShared46(0,heading,0,0,0,1,id,0);
+        return;
+    }
     int k=clamp(lateral44(center,d,heading,front),-65536,65536);
     int dx=clamp(k,-29491,29491); // 7 columns, 1.2 m spacing
     // The road widens laterally by 9/8 in chase. Keep the original

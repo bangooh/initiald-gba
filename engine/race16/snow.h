@@ -66,6 +66,6 @@ static __attribute__((noinline)) void snowDraw(void){
     // In a link race only, reserve the serial slot after an expensive
     // upload. Retain the entire tyre spray and the same world-space seeds.
     // A light frame or either solo camera always uses all 64 candidates.
-    int budget=(vs29.active && copyCycles>680 && LINE>=110)?32:64;
+    int budget=(vs29.active && LINE>=119 && LINE<160)?32:64;
     snowField(dx,dy,dz,sx,sy,sz,phase1,phase2,t,budget);
 }

@@ -17,7 +17,8 @@ static inline int treeFoot58(int kind,int flip,int x,int base,int height,int rec
     const signed char *stem=root70+(t*2+flip)*130+2*h;
     int u=clamp(x+stem[0]+(pan&7),0,247);
     const u8 *map=seam58+frontView*(65*128);
-    int road=horizon+4,ground=edge58(map,support,u);
+    // The road can descend one more line after BG1 scroll saturates.
+    int road=horizon+4+(hillTop>3+HILL_DROP),ground=edge58(map,support,u);
     int wall=edge58(map,wall58,u);
     int root=base+stem[1];
     if(ground>road)ground=road;

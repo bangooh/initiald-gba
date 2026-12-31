@@ -18,14 +18,8 @@ static inline unsigned chooseSpin46(unsigned model,unsigned pose,int lock,
     if(pair->rear)phase|=spinPhase25(counter,SPIN_REAR25)<<5;
     return phase;
 }
-static __attribute__((noinline)) void drawSpin46(u8 *canvas,unsigned command,unsigned phase){
-    const u32 *ops=spinArt25+(u16)command;
-    const u8 *colours=(const u8*)spinArt25+phase;
-    for(unsigned i=command>>16;i;i--){
-        unsigned code=*ops++,ink=colours[code&0x3ffff];
-        // Both AE86s can touch paint colours. Neither wheel set uses lamp colours.
-        canvas[code>>18]=(u8)(ink-8u<8u?(ink-5u)<<4:ink);
-    }
+static inline void drawSpin46(u8 *canvas,unsigned command,unsigned phase){
+    wheelPixelsW5(canvas,command,phase,1);
 }
 static inline void applySpin46(unsigned model,u8 *dst,SpinPair25 spin,
                                unsigned phase,unsigned prior){

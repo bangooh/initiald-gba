@@ -1,3 +1,4 @@
+#include "radio83.h"
 // A queued input lives through render time and VBlank.
 // Keeping one full input ahead lets P1 acknowledge without a display clock
 // shared with P0. The integrity tag is delayed by one simulation step.
@@ -33,6 +34,7 @@ static void enterSlots30(void){
 }
 static int harvest30(void);
 static void armDrive29(void){
+    if(wireless83)return;
     q30.early=0;
     if(vs29.local){
         // Check a completed word before DMA. Only one tick can commit per
@@ -45,6 +47,7 @@ static void armDrive29(void){
     if((REG(0x128)&0xcc)==8)REG(0x128)=0x6083;
 }
 static int collectDrive29(void){
+    if(wireless83)return collect83();
     if(q30.early || vs29.outcome!=VS_WAIT29)return q30.early;
     if(!vs29.local || (REG(0x128)&128)){
         u16 start=TICK;
@@ -103,6 +106,16 @@ static int harvest30(void){
 static __attribute__((noinline)) int beginStream30(void){
     u16 outgoing[2]={LINK_HELLO29+2,vs29.sig},incoming[2];
     vs29.init=1;
+    if(wireless83){
+        int r=sync83(AIR_GO83,outgoing,incoming,2,600);
+        if(r!=1){vs29.outcome=r==-2?LINK_END29:LINK_LOST29;return 0;}
+        if(incoming[0]!=outgoing[0] || incoming[1]!=outgoing[1]){
+            vs29.outcome=LINK_MISMATCH29;return 0;
+        }
+        airRun83(&air83);
+        vs29.ready=1;
+        return 1;
+    }
     linkOpen29();
     for(int wait=0;wait<600;wait++){
         audioPump(2);

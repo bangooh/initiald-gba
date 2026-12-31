@@ -332,18 +332,15 @@ static FAST void prepareCar(void){
     // from the CPU, in blocks of 4 x 8 words.
     u32 *dst=(u32*)0x03000000;
 #if defined(DUSK_VISTA) || defined(SUMMIT_TILES)
-    unsigned blocks=80;
+    unsigned blocks=20;
 #else
-    unsigned blocks=128;
+    unsigned blocks=32;
 #endif
     __asm__ volatile(
         "mov r0,#0\n\tmov r1,#0\n\tmov r2,#0\n\tmov r3,#0\n\t"
         "mov r4,#0\n\tmov r5,#0\n\tmov r6,#0\n\tmov r12,#0\n"
         "1:\n\t"
-        "stmia %0!,{r0-r6,r12}\n\t"
-        "stmia %0!,{r0-r6,r12}\n\t"
-        "stmia %0!,{r0-r6,r12}\n\t"
-        "stmia %0!,{r0-r6,r12}\n\t"
+        ".rept 16\n\tstmia %0!,{r0-r6,r12}\n\t.endr\n\t"
         "subs %1,%1,#1\n\tbne 1b"
         : "+r"(dst), "+r"(blocks)
         :
@@ -985,7 +982,15 @@ static __attribute__((noinline)) void finishMap(int link){
     // partially rendered columns or change the angle sampled by that job.
     int line=LINE;
     int limit=link==3 ? 79 : link==2 ? 91 : link ? 84 : (timedMode==2 && courseId<16 ? 89 : courseId>=16 ? 69 : night ? 70 : 76);
-    if(pending==0 && line>=limit && line<160){
+    // After a full two-body upload leave the current panorama job
+    // intact. Continue its first unfinished column on the next refresh.
+    static int lent9;
+    int guard9=(!frontView && !lent9 && (link==1||link==2) &&
+            pending>=0 && line<160 && ((link==2 && pending==0 && line>=79 && copyCycles>=330) ||
+            (dirty && (line>=78 || (line>=68 && copyCycles>=330)))));
+    lent9=guard9;
+    if(guard9 || (pending>=0 && (link==1 || link==2) && copyCycles>=690 && line>=60 && line<160) ||
+       (pending==0 && line>=limit && line<160)){
         ready=0;
         pan=activePan;
     }else{
@@ -1315,7 +1320,10 @@ static FAST void place(int type,int meter,int side,int tall,int flip,int rise,in
         // per input step. Never switch mip based on instantaneous load.
         if((unsigned)height<=64)height=treeMip68[height];
 #endif
-        foot=treeFoot58(type,flip,x,foot,height,record)-hillShift(r);
+        // W4. Unmarked vegetation belongs to the completed BG1 bank.
+        // Keep the contact cache in flat rows. Move the entire plant once,
+        // with the visible bank. BG2 still hides roots behind a crest.
+        foot=treeFoot58(type,flip,x,foot,height,record)+hillDrop;
         if(height>32){tallSceneT1(type,x,foot,height,flip,record);return;}
         seed=0;
     }
@@ -1546,7 +1554,20 @@ static void render(void){
         int lightT2=2*night+(state==RUN && (autoBrake || (key&B)));
         int lockT2=wheel+32*lightT2;
         int offsetT2=(signed char)(oldLock-lockT2);
-        if(BATTLE && !frontView && !vs29.active && state==RUN && held46>=2 &&
+        // Split two body decodes on a close pass or a returning actor.
+        // Only the immediate neighbour may be reused for one refresh.
+        static int previousW5;
+        int recenterW5=!(key&(LEFT|RIGHT));
+        int deferW5=vs29.active ? (mag(angle-oldAngle)<=1 && (angle!=oldAngle || offsetT2) &&
+            ((rainMode && night && copyCycles>=660 && angle==oldAngle && recenterW5) ||
+             (held46>=6 && angle!=oldAngle && copyCycles>=250) ||
+             (rival.pose<0 && held46>=3 && copyCycles>=360) ||
+             (oldAngle==previousW5 && angle!=oldAngle &&
+              ((copyCycles>=410 && (held46>=4 || (car.rack && recenterW5))) ||
+               (copyCycles>=400 && rival.pose<0 && recenterW5))) ||
+             (angle==oldAngle && held46>=3 && recenterW5 && copyCycles>=360 && car.rack))) : held46>=2;
+        previousW5=oldAngle;
+        if(BATTLE && !frontView && state==RUN && deferW5 &&
            !yieldedT2 && oldAngle>=166 && oldAngle<=218 && mag(angle-oldAngle)<=2 &&
            mag(offsetT2)<=2 && shown==oldAngle*32+wheel+offsetT2+16384){
             angle=oldAngle;wheel+=offsetT2;yieldedT2=1;
@@ -1623,6 +1644,8 @@ static void loadArt(int menu){
         dma(trees+(night?VISTA_BYTES:0),VR(0x12800),VISTA_BYTES);
 #endif
         dma(roadImage,VR(0),32768);
+        cacheW5=0;packetsW5=0;
+        _Static_assert(4096+256*SFXNW5<=sizeof(roadImage),"link scratch");
         dma(tourColors+((courseId&~1u)+night)*192,(void*)0x05000000,192);
 #ifdef DUSK_CROWN
         crownPage=-1;
@@ -1798,9 +1821,19 @@ static __attribute__((noinline)) void repeatRaster81(void){
     volatile u32 *offsets=(volatile u32*)0x040000bc;
     offsets[0]=(u32)&lighting[shownBank][1];
     offsets[2]=0xa6400001;
+#ifdef DUSK_AUDIO
+    // RFU data is due only once per simulation slot. When a long draw
+    // has missed VBlank, use the repeat interval for the current audio
+    // block. This avoids a double mix in the following upload slot.
+    if(vs29.active && wireless83)audioPump(0);
+#endif
 }
-static FAST u16 wait46(void){
-    if(LINE>=160){
+// A link frame arriving in the first few lines of VBlank can still
+// commit to this same blank. Leave at least 59 lines for the upload.
+// Later arrivals rewind all three raster streams as before. The actual
+// VBlank timestamp and deadline counters below are never adjusted.
+static FAST u16 wait46(unsigned firstLateLine){
+    if(LINE>=firstLateLine){
         repeatRaster81();
         while(LINE>=160){}
     }
@@ -1878,11 +1911,14 @@ void game(void){
         if(reload)applyPaint();
 #endif
         render();
+        if(!vs29.active || state==MENU){cacheW5=0;packetsW5=0;}
+        else if(state==COUNT && !reload && LINE<127 && packetsW5<SFXNW5)
+            unpackW5((pcm8*)roadImage+4096);
         updateCycles=(u16)(TICK-begin);
         if(vs29.active && !vs29.init && !beginStream30()){
             closeMatch29();continue;
         }
-        u16 now=wait46();
+        u16 now=wait46(vs29.active && !reload ? (copyCycles>=690 ? 169 : 165) : 160);
 #ifdef TOUR_RED72
         if(!vs29.active && dirty72 && prior==PAUSE && state==COUNT){
             sync72(0);now=TICK;last=now;

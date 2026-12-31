@@ -6,11 +6,12 @@
 // Use the same road stations and lens offsets as camera39.
 static inline int bearingAngle51(int x,int z){
     int a=mag(x);
-    int v=a<=z?bearing51[(a*512+z/2)/z]:23040-bearing51[(z*512+a/2)/a];
+    int v=a<=z?bearing51[ratioW5(a*512+z/2,z)]:23040-bearing51[ratioW5(z*512+a/2,a)];
     return x<0?-v:v;
 }
+static int bearing7;
 static __attribute__((noinline)) int chooseView51(int k,int heading,int ray,int front,int id,int *depth){
-    int distance=*depth;
+    (void)k;int distance=*depth;
     int cam=front?car.path:lookYaw;
     int turn=((yaw43(rival.s)-yaw43(car.s)+4096)&8191)-4096;
     int roadYaw=clamp(rnd(turn*45,2),-23040,23040);
@@ -34,12 +35,14 @@ static __attribute__((noinline)) int chooseView51(int k,int heading,int ray,int 
     // first, then subtract the bearing of its centre in the same 3D
     // camera. A saturated chord alone can show the wrong flank for
     // the entire duration of a pass across the screen.
-    int relative=front?bearingAngle51(-k,10800):
+    if(front)lateral=bearingAngle51(cameraSample44[3]-120*256,34539);
+    int relative=front?cameraSample44[5]-lateral:
                        clamp(yaw,-26*360,26*360)-lateral;
-    if(fade){
+    if(fade&&!front){
         int far=bearingAngle51(ray,front?2159:1806);
         relative+=rnd((far-relative)*fade,8);
     }
+    bearing7=lateral;
     int view=playerPose51(relative);
     int key=id+1+front*128;
     unsigned now=(unsigned)car.frames;

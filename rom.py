@@ -1,4 +1,4 @@
-"""ARM7TDMI build for Tour v0.8.2. Every private include and binary is checked."""
+"""ARM7TDMI build for Initial D GBA v0.8.3. Every private include and binary is checked."""
 from pathlib import Path
 import csv
 import hashlib
@@ -13,8 +13,8 @@ HERE = Path(__file__).resolve().parent
 ENGINE = HERE / 'engine'
 BASE = 0x08000000
 SIZE = 32 << 20
-TARGET = 'TR75RED6.gba'
-REFERENCE = '00a2436b5bc1c92d5198d5607ff47d531d2b0a7d6e43f515174f4dcd3cfdcb9b'
+TARGET = 'InitialD-GBA-v0.8.3.gba'
+REFERENCE = 'bc4311a5fa6963350996e117a295559d86aed2fd9a4f17bcd70ba0634a94625e'
 ZIG_VERSION = '0.15.2'
 
 
@@ -91,7 +91,7 @@ def command(*args, cwd=None, env=None):
 
 def tools():
     found = {}
-    for name in ('zig', 'arm-none-eabi-gcc', 'arm-none-eabi-nm', 'arm-none-eabi-size'):
+    for name in ('zig', 'arm-none-eabi-g++', 'arm-none-eabi-gcc', 'arm-none-eabi-nm', 'arm-none-eabi-size'):
         exe = shutil.which(os.environ.get('ZIG', 'zig') if name == 'zig' else name)
         if not exe:
             raise FileNotFoundError(f'Tool not found: {name}')
@@ -151,10 +151,14 @@ def compile_arm(work, compiler):
     for src, obj in [('ram.S','leaf72'), ('transport.c','flash72'), ('card.c','card72')]:
         command(compiler['arm-none-eabi-gcc'], *flags, '-c', 'red72/'+src, '-o', 'build/'+obj+'.o',
                 cwd=work, env=env)
+    cxx = compiler['arm-none-eabi-g++']
+    command(cxx, *flags, '-std=c++17', '-fno-exceptions', '-fno-rtti',
+            '-fno-threadsafe-statics', '-fno-use-cxa-atexit', '-c',
+            HERE/'wireless/adapter.cpp', '-o', 'build/adapter83.o', cwd=work, env=env)
     command(compiler['zig'], 'cc', '-target', 'arm-freestanding-eabi', '-mcpu=arm7tdmi',
             '-O2', '-Wall', '-Wextra', '-Werror', '-fno-builtin', '-nostdlib', '-rtlib=compiler-rt',
             '-Wl,-T,race16/summit.ld', 'title_v3/summit.c', 'build/link.s', 'build/flash72.o',
-            'build/card72.o', 'build/leaf72.o', '-o', 'build/tour.elf', cwd=work, env=env)
+            'build/card72.o', 'build/leaf72.o', 'build/adapter83.o', '-o', 'build/tour.elf', cwd=work, env=env)
 
 
 def cartridge(elf):
@@ -192,7 +196,7 @@ def cartridge(elf):
     return rom, used
 
 
-def inspect(work, rom, used, compiler):
+def inspect(work, rom, used, compiler, rows):
     elf = work/'build/tour.elf'
     listing = command(compiler['arm-none-eabi-nm'], '-n', elf)
     sym = {name: int(a, 16) for a, name in re.findall(r'^(\w{8}) \w (\w+)$', listing, re.M)}
@@ -207,7 +211,7 @@ def inspect(work, rom, used, compiler):
     require(address - BASE + length == used and not rom[used:].strip(b'\xff'), 'Bad asset range')
     from landscape.revision80 import LINKED
     last = address - BASE
-    for item in manifest('r75.csv'):
+    for item in rows:
         pos = sym[item['symbol']] - BASE
         end = pos + int(item['size'])
         require(last <= pos < end <= used and sha(rom[pos:end]) == LINKED.get(item['symbol'], item['sha256']),
@@ -216,22 +220,34 @@ def inspect(work, rom, used, compiler):
     cue = sym['chimeData53'] - BASE
     require(rom[cue:cue+12096] == (work/'chime53/chime.bin').read_bytes(), 'Chime mismatch')
     return dict(rom_used=used, rom_free=SIZE-used, iwram_free=0x03007800-sym['__iw_end'],
-                ewram_free=0x0203fe00-sum(sections['.scratch']), sections_verified=268,
+                ewram_free=0x0203fe00-sum(sections['.scratch']), sections_verified=len(rows), sections_input=268,
                 flash_bytes=131072, rom_sha256=sha(rom), reference_match=sha(rom)==REFERENCE)
 
 
-def link(data, destination):
+def link(data, destination, native=None):
     """Called only with a fully verified private conversion. Never searches for a fallback."""
     require(ready(report(data)), 'Incomplete or incorrect R75 build inputs')
     compiler, versions = tools()
     require(not destination.exists() and not destination.is_symlink(), 'Output already exists')
     with tempfile.TemporaryDirectory(dir=destination.parent, prefix='.arm-') as tmp:
         work = Path(tmp).resolve()
+        if not __debug__:
+            raise RuntimeError("Enable Python assertions for resource verification")
+        if native is None:
+            path = os.environ.get('IDGBA_MODELS')
+            require(path, 'Set IDGBA_MODELS to the pinned Native directory, or use build_pc.py')
+            native = Path(path).resolve(strict=True)
+        from view83 import generate as render_rivals
+        from pack83 import align_shrub4, pack, packspace
         stage(data, work)
+        align_shrub4(work)
+        render_rivals(native, work)
+        rows = packspace(work, pack(work))
+        (work/'build/link.s').write_text(assemble(rows))
         compile_arm(work, compiler)
         elf = work/'build/tour.elf'
         image, used = cartridge(elf.read_bytes())
-        info = inspect(work, image, used, compiler)
+        info = inspect(work, image, used, compiler, rows)
         require(info['reference_match'], 'ROM checksum mismatch: ' + info['rom_sha256'])
         output = work/'release'
         output.mkdir()

@@ -234,8 +234,8 @@ static FAST void rail(void){
                 u32 *dst=railImage[railCount++];
                 // Load a row in one LDM. The unclipped coverage and the
                 // mask index are identical to the portable P23 path below.
-                // Outside coverage, clear all four tile words, including
-                // slots left over from a larger rail in the previous frame.
+                // Clear every tile the current OBJ can read. The tail
+                // after an 8- or 16-pixel strip is never referenced.
                 struct Band *q=p;
                 __asm__ volatile(
                     "mov r4,#8\n"
@@ -259,12 +259,12 @@ static FAST void rail(void){
                     "cmp r8,r6\n"
                     "ldrlo r5,[r7,r8,lsl #2]\n"
                     "movhs r5,#0\n"
-                    "str r5,[%0]\n"
+                    "str r5,[%0]\n cmp %5,#8\n ble 2f\n"
                     "add r8,r8,#8\n"
                     "cmp r8,r6\n"
                     "ldrlo r5,[r7,r8,lsl #2]\n"
                     "movhs r5,#0\n"
-                    "str r5,[%0,#32]\n"
+                    "str r5,[%0,#32]\n cmp %5,#16\n ble 2f\n"
                     "add r8,r8,#8\n"
                     "cmp r8,r6\n"
                     "ldrlo r5,[r7,r8,lsl #2]\n"
@@ -282,14 +282,14 @@ static FAST void rail(void){
                     "b 4f\n"
                     "3:\n"
                     "mov r5,#0\n"
-                    "str r5,[%0]\n"
-                    "str r5,[%0,#32]\n"
+                    "str r5,[%0]\n cmp %5,#8\n ble 2b\n"
+                    "str r5,[%0,#32]\n cmp %5,#16\n ble 2b\n"
                     "str r5,[%0,#64]\n"
                     "str r5,[%0,#96]\n"
                     "b 2b\n"
                     "4:\n"
                     : "+&r"(dst), "+&r"(q)
-                    : "r"(base), "r"(railIndex23), "r"(railMask)
+                    : "r"(base), "r"(railIndex23), "r"(railMask), "r"(span)
                     : "r4","r5","r6","r7","r8","cc","memory");
             }
         }

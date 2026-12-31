@@ -11,10 +11,13 @@ static void drawLook24(int model,int colour,int cx,int cy,int width,const Tune22
     int palette=preview20[model];
     if((unsigned)colour<(unsigned)(preview20[model+1]-palette))palette+=colour;
 #ifdef P23_PREVIEW
-    typedef struct { u32 offset; u8 lo,hi,pad[2]; } Row23;
+    typedef struct { u16 offset; u8 lo,hi; } Row23;
     const u16 *colors=(const u16*)(preview20+START20+512*palette);
     const Row23 *rows=(const Row23*)(preview20+START20+181*512);
-    const u8 *pixels=(const u8*)(rows+COUNT*PH);
+    // Mode 3 only. The first 528 bytes are in use by audioPump.
+    _Static_assert(2*AUDIO_N<=2048,"audio overlaps menu decode");
+    u8 *pixels=(u8*)0x03000800u;
+    decodeChunk((const u8*)(rows+COUNT*PH),model,pixels);
 #else
     const u16 *colors=(const u16*)(preview20+START20+COUNT*PW*PH+512*palette);
     const u8 *pixels=preview20+START20+model*PW*PH;

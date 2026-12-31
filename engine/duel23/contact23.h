@@ -1,3 +1,18 @@
+// Exact signed truncation for common geometry divisions. Fall back to
+// the regular compiler helper if either shifted operand would overflow.
+static __attribute__((noinline)) int ratioW5(int x,int y){
+#if defined(__arm__) && !defined(__thumb__)
+    unsigned a=x<0?0u-(unsigned)x:(unsigned)x,b=y<0?0u-(unsigned)y:(unsigned)y,q=0;
+    if(b<131072u && (a>>16)<b){
+        __asm__ volatile(
+            ".irp k,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0\n"
+            "cmp %0,%2,lsl #\\k\n subhs %0,%0,%2,lsl #\\k\n adc %1,%1,%1\n .endr"
+            : "+&r"(a),"+&r"(q) : "r"(b) : "cc");
+        return (x^y)<0?-(int)q:(int)q;
+    }
+#endif
+    return x/y;
+}
 #ifndef DUEL_CONTACT_23
 #define DUEL_CONTACT_23
 // Planar reduction of original_body_contact.cpp with both cars on the same
@@ -18,7 +33,7 @@ static void edge23(Sum23 *out,int a,int b,int u,int v,int w,int l,int zFace){
     if(a>b){int k=a;a=b;b=k;k=u;u=v;v=k;}
     for(int wall=-w;wall<=w;wall+=2*w){
         if(wall<a||wall>b)continue;
-        int side=u+((wall-a)*(v-u))/(b-a);
+        int side=u+ratioW5((wall-a)*(v-u),b-a);
         if(mag(side)<=l)append23(out,zFace?side:wall,zFace?wall:side,1);
     }
 }
@@ -50,12 +65,12 @@ static Point23 face23(int x,int z,int dx,int dz,int w,int l){
     Point23 p={x,z};
     if(dx){
         int u=dx<0?-w:w;
-        int v=z+(u-x)*dz/dx;
+        int v=z+ratioW5((u-x)*dz,dx);
         if(mag(v)<=l){p.x=u;p.z=v;return p;}
     }
     if(dz){
         int v=dz<0?-l:l;
-        int u=x+(v-z)*dx/dz;
+        int u=x+ratioW5((v-z)*dx,dz);
         if(mag(u)<=w){p.x=u;p.z=v;}
     }
     return p;
@@ -69,8 +84,8 @@ static int body23(int dx,int dz,int sn,int cs,int w,int l,int rw,int rl,
     Sum23 r=collect23(-dx,-dz,sn,cs,w,l,rw,rl);
     int n=p.n+r.n;
     if(!n)return 0;
-    int x=(mul(cs,p.x,15)+mul(sn,p.z,15)+r.x+r.n*dx)/n;
-    int z=(mul(-sn,p.x,15)+mul(cs,p.z,15)+r.z+r.n*dz)/n;
+    int x =ratioW5(mul(cs,p.x,15)+mul(sn,p.z,15)+r.x+r.n*dx,n);
+    int z =ratioW5(mul(-sn,p.x,15)+mul(cs,p.z,15)+r.z+r.n*dz,n);
     Point23 a=face23(rot23(cs,-sn,x,z),rot23(sn,cs,x,z),ux,uz,rw,rl);
     Point23 b=face23(x-dx,z-dz,-dx,-dz,w,l);
     *outX=dx+b.x-rot23(cs,sn,a.x,a.z);

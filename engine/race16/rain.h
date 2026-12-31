@@ -50,7 +50,7 @@ static void rainStep(void){
 static __attribute__((noinline)) void rainDraw(void){
     // Wet two-player nights share the remaining line budget with both cars.
     // Keep the simulation and newest rain records even on a long render.
-    int tight=night && vs29.active && LINE>=110;
+    int tight=vs29.active && LINE>=(night?98:117);
     int ages=tight?4:11;
     int h=horizon,eye=frontView?312:664,back=frontView?0:1200;
     int last=(rainTick+11)%12;

@@ -22,7 +22,7 @@ class TestRevision(unittest.TestCase):
             image[152:157, x:x+3] = 0x7fdd
             image[153:156, x+1] = 0
         changed = revision80.label(image.tobytes())
-        image[152:157, 24:27] = np.array([[1,1,1], [0,0,1], [1,1,1], [1,0,0], [1,1,1]]) * 0x7fdd
+        image[152:157, 24:27] = np.array([[1,1,1], [0,0,1], [1,1,1], [0,0,1], [1,1,1]]) * 0x7fdd
         self.assertEqual(image.tobytes(), changed)
         with self.assertRaises(ValueError):
             revision80.label(changed)

@@ -72,11 +72,42 @@ static FAST unsigned mixSamples(i16 *out,int slot,unsigned id,unsigned pos,unsig
         count-=n;pos+=n;
         a.nextSample=pos;
         if(pos==end)pos=0;
+#if defined(__arm__) && !defined(__thumb__)
+        // The index mask and table base are invariant across each run.
+        // A normalized state >=2^23 divided by 2^11 and multiplied by
+        // freq>=1 needs at most two renormalization bytes.
+        unsigned x=a.stream.state,prev=a.stream.prev;
+        const u8 *next=a.stream.next;
+        __asm__ volatile(
+            "1: and r4,%0,%6,lsr #1\n"
+            "ldr r4,[%5,r4,lsl #2]\n"
+            "mov %0,%0,lsr #11\n"
+            "and r5,r4,%6\n"
+            "and r6,%6,r4,lsr #12\n"
+            "mla %0,r5,%0,r6\n"
+            "cmp %0,#8388608\n"
+            "ldrblo r5,[%1],#1\n"
+            "orrlo %0,r5,%0,lsl #8\n"
+            "cmplo %0,#8388608\n"
+            "ldrblo r5,[%1],#1\n"
+            "orrlo %0,r5,%0,lsl #8\n"
+            "add %2,%2,r4,lsr #24\n"
+            "ldrh r5,[%3]\n"
+            "mov r4,%2,lsl #24\n"
+            "add r5,r5,r4,asr #24\n"
+            "strh r5,[%3],#2\n"
+            "subs %4,%4,#1\n bne 1b"
+            : "+&r"(x),"+&r"(next),"+&r"(prev),"+&r"(out),"+&r"(n)
+            : "r"(audioBank+6*RANS_M),"r"(4095)
+            : "r4","r5","r6","cc","memory");
+        a.stream.state=x;a.stream.prev=prev;a.stream.next=next;
+#else
 #pragma clang loop unroll(disable)
         do{
             a.stream.prev+=ransRead(&a.stream,6);
             *out++ += (pcm8)a.stream.prev;
         }while(--n);
+#endif
     }while(count);
     channels[slot]=a;
     return pos;

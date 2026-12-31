@@ -39,7 +39,7 @@ static FAST void bodyShared46(const u16 *src,const u32 *tiles,const u32 *dict,u8
        "9:\n\t.word 0,0x01010101,0x08080808,0x09090909,0x0a0a0a0a,0x0b0b0b0b,0x0c0c0c0c,0x12121212\n\t"
        ".word 0,0x01010101,0x30303030,0x40404040,0x50505050,0x60606060,0x70707070,0x12121212\n\t"
        // The remaining wide IDs select a packed (b,a,d,c) reference tuple.
-       "7:\n\tmov r12,r10,lsr #1\n\tadd r12,%2,r12,lsl #3\n\tadd r12,r12,#1024\n\tadd r12,r12,#65536\n\t"
+       "19: .word playerWords20+66560\n\t7:\n\tmov r12,r10,lsr #1\n\tldr r4,19b\n\tadd r12,r4,r12,lsl #3\n\t"
        "ldmia r12,{r4,r6}\n\t"
        "mov r5,r4,lsl #16\n\tmov r7,r6,lsl #16\n\t"
        "mov r4,r4,lsr #16\n\tmov r6,r6,lsr #16\n\t"

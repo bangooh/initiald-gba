@@ -29,9 +29,12 @@ static __attribute__((noinline)) void uploadBeam(void){
     if(shownBeam==beamPage)return;
     const u16 *keys=(const u16*)beamPages;
     const u16 *page=keys+6*beamPage;
-    for(int j=0;j<3;j++)copyBeam31(VR(0xc200+j*512),beamMap23[page[j]],32,beamWords31);
-    for(int j=0;j<3;j++)copyBeam31(VR(0xca00+j*512),beamMap23[page[j+3]],32,beamWords31);
-    copyBeam31(VR(0xd000+HSIZE),beamDict[keys[258*6+beamPage]],50,beamWords31);
+    // Neighbouring angles can share complete tiles, including the
+    // distant part of the beam. Never reuse VRAM across a reload.
+    const u16 *old=(unsigned)shownBeam<258u?keys+6*shownBeam:0;
+    for(int j=0;j<3;j++)if(!old || old[j]!=page[j])copyBeam31(VR(0xc200+j*512),beamMap23[page[j]],32,beamWords31);
+    for(int j=0;j<3;j++)if(!old || old[j+3]!=page[j+3])copyBeam31(VR(0xca00+j*512),beamMap23[page[j+3]],32,beamWords31);
+    if(!old || keys[258*6+shownBeam]!=keys[258*6+beamPage])copyBeam31(VR(0xd000+HSIZE),beamDict[keys[258*6+beamPage]],50,beamWords31);
     shownBeam=beamPage;
 }
 #endif

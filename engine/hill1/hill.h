@@ -18,7 +18,7 @@ typedef struct {u16 p; i16 gain,base,metres;} HillRay; // p Q8 metres
 #include "optics.h"
 static const HillRay *hillRay;
 typedef struct {u32 pa;int x;} HillPix; // flat rows, y texel in the top 10 bits
-static HillPix hillPix[HILL_NEAR] __attribute__((section(".data.hill")));
+static HillPix hillPix[42] __attribute__((section(".data.hill")));
 static i16 hillLift[HILL_ROWS+1];        // Q4 pixels, positive up, by flat row
 static int hillView=-1,hillEnd;
 static u8 hillKept;
@@ -40,7 +40,9 @@ static int hillLook,hillEye,hillEyeInv; // Q12 0..1, and the Q8 stretch now in u
 #endif
 static u8 hillRace1; // set when a rival race starts
 static inline int hillMakeView(void){return frontView+2*hillMode1(hills34);}
+static int flatW5;
 static HILL_ROM void hillTables(void){
+    flatW5=0;
     hillView=hillMakeView();
     hillRay=bakedRay[hillView];
     hillEnd=bakedEnd[hillView];
@@ -58,6 +60,7 @@ static HILL_ROM void hillLifts(const int *high,int f,int near,int mean){
         hillEyeInv=65536-256*eye+eye*eye-((eye*eye*eye*(256-eye))>>16);
         for(int r=HILL_NEAR-3;r<=HILL_ROWS;r++)hillLift[r]=(i16)(-(r*eye)>>4);
     }
+    int any=eye;
     after=-(HILL_NEAR*eye)>>4;
     for(int r=(HILL_NEAR-4);r>=3;r-=r>HILL_FINE?4:1){
         int lift=0;
@@ -71,6 +74,7 @@ static HILL_ROM void hillLifts(const int *high,int f,int near,int mean){
             if(lift<-288)lift=-288;
         }
         lift-=(r*eye)>>4;
+        any|=lift;
         i16 *out=hillLift+r;
         out[0]=(i16)lift;
         if(r>=HILL_FINE){
@@ -79,13 +83,19 @@ static HILL_ROM void hillLifts(const int *high,int f,int near,int mean){
         }
         after=lift;
     }
+    // Skip only the identity mapping, never an uphill or downhill row.
+    if(!any && !flatW5){
+        for(int r=3;r<=HILL_ROWS;r++)hillRow[HILL_UP+r]=(i16)(r*256);
+        hillTop=3;
+    }
+    flatW5=!any;
 }
 // Walk the display lines: the stretched near road from the bottom up, in
 // place, then the bent road above it from a copy.
 static FAST void hillBend(Scan *row,int bottom){
     static int was;
     int end=hillEnd,eye=hillEye;
-    HillPix *a=hillPix+end;
+    HillPix *a=hillPix+(end-2);
     for(int r=end;r>=3;r--,a--){
         const Scan *o=row+r;
         a->pa=o->pa|(o->y<<14); // y is a whole texel <<8, below 1024 texels
@@ -107,7 +117,7 @@ static FAST void hillBend(Scan *row,int bottom){
             o->y=tex;
         }
     }
-    a=hillPix+end;
+    a=hillPix+(end-2);
     unsigned pa1=a->pa&0x3fffff;
     int x1=a->x;
     for(int r=end-1;r>=3;r--){
@@ -163,7 +173,7 @@ static HILL_ROM void hillApply(Scan *row){
          (copyCycles>=(hillKept==1?(held46==1?565:490):600) ||
            (held46>=2 && copyCycles>=410))))){
         ++hillKept;
-        hillBend(row,158-horizon);
+        if(!flatW5)hillBend(row,158-horizon);
         for(int y=-HILL_UP;y<hillTop;y++){row[y].pa=row[y].x=row[y].y=0;hillRow[y+HILL_UP]=0;}
         hillSky();
         return;
@@ -186,7 +196,7 @@ static HILL_ROM void hillApply(Scan *row){
     int near=(high[4]+(((high[5]-high[4])*f)>>9))*256/320;
     int mean=(high[16]+(((high[17]-high[16])*f)>>9))>>5;
     hillLifts(high,f,near,mean);
-    hillBend(row,158-horizon);
+    if(!flatW5)hillBend(row,158-horizon);
     for(int y=-HILL_UP;y<hillTop;y++){row[y].pa=row[y].x=row[y].y=0;hillRow[y+HILL_UP]=0;}
     hillSky();
 }

@@ -12,7 +12,7 @@
 #if WIDE_START34 != 181 || NIBBLE_START34 != 201 || LONG_START34 != 247 || LONG_INDEX34 != 937
 #error Lamp data and ARM decoder must be updated together
 #endif
-extern void lampCore34(const u8 *, u8 *, const u32 *, unsigned);
+extern u32 *lampCore34(const u8 *, u8 *, const u32 *, unsigned);
 __asm__(
     ".syntax unified\n"
     ".arm\n"
@@ -21,11 +21,11 @@ __asm__(
     ".global lampCore34\n"
     ".type lampCore34,%function\n"
     "lampCore34:\n"
-    "    push {r4,r5,lr}\n"
+    "    push {r4-r8,lr}\n    ldr r6,=mapPeer9\n    ldr r7,=cachePeer9\n    mov r8,r3,lsr #5\n    and r3,r3,#31\n"
     "1:\n"
     "    ldrb r4,[r0],#1\n"
     "    cmp r4,#0\n"
-    "    popeq {r4,r5,pc}\n"
+    "    moveq r0,r7\n    popeq {r4-r8,pc}\n"
     "    cmp r4,#181\n"
     "    movlo r5,#0\n"
     "    ldrbhs r5,[r0],#1\n"
@@ -47,9 +47,9 @@ __asm__(
     "    and r12,r12,#3\n"
     "    add r12,r1,r12\n"
     "    mov r4,r4,lsr r3\n"
-    "    cmp r3,#24\n    andne r4,r4,#63\n"
+    "    and r4,r4,#63\n"
     "    cmp r4,#63\n"
-    "    beq 6f\n"
+    "    beq 6f\n    cmp r8,#0\n    bne 7f\n"
     "5:\n"
     "    strb r4,[r1],#1\n"
     "    cmp r1,r12\n"
@@ -63,7 +63,7 @@ __asm__(
     "    sub r4,r4,#0x57\n"
     "    ldrb r5,[r0],#1\n"
     "    b 3b\n"
-    ".size lampCore34,.-lampCore34\n"
+    "7:\n    ldrb r4,[r6,r4]\n8:\n    ldrb r5,[r1]\n    orr r5,r5,r1,lsl #8\n    str r5,[r7],#4\n    strb r4,[r1],#1\n    cmp r1,r12\n    bls 8b\n    b 6b\n    .pool\n.size lampCore34,.-lampCore34\n"
     ".popsection\n"
 );
 #endif

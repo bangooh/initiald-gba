@@ -47,13 +47,19 @@ static inline unsigned selectSpin25(unsigned model,unsigned pose,int lock,SpinPa
 
 // A command addresses a complete colour sequence for one OBJ pixel.
 // Restoring phase zero needs no copy of the body or previous pixel values.
-static __attribute__((noinline)) void drawSpin25(u8 *canvas,unsigned command,unsigned phase){
+// Both AE86 wheel views use the same command stream. Only a rival
+// remaps paint indices 8..15. Preserve lamp colours in both views.
+static FAST void wheelPixelsW5(u8 *canvas,unsigned command,unsigned phase,unsigned peer){
     const u32 *ops=spinArt25+(u16)command;
     const u8 *colours=(const u8*)spinArt25+phase;
     for(unsigned i=command>>16;i;i--){
-        unsigned code=*ops++;
-        canvas[code>>18]=colours[code&0x3ffff];
+        unsigned code=*ops++,ink=colours[code&0x3ffff];
+        if(peer && ink-8u<8u)ink=(ink-5u)<<4;
+        canvas[code>>18]=(u8)ink;
     }
+}
+static inline void drawSpin25(u8 *canvas,unsigned command,unsigned phase){
+    wheelPixelsW5(canvas,command,phase,0);
 }
 static inline void applySpin25(u8 *canvas,SpinPair25 spin,unsigned phase,unsigned prior){
     unsigned changed=phase^prior;

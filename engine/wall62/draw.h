@@ -48,7 +48,7 @@ static __attribute__((noinline)) void project62(void){
 // Hot scanline loop in IWRAM. Read two consecutive ROM words in one
 // transfer and preserve the palette nibbles of every opening in the mesh.
 #if defined(__arm__) && !defined(__thumb__)
-static FAST __attribute__((naked,used)) void span62(u32 *dst,const u32 *pattern,int rows){
+static __attribute__((noinline)) __attribute__((naked,used)) void span62(u32 *dst,const u32 *pattern,int rows){
     __asm__ volatile(
         "push {lr}\n"
         "1: ldmia r1!,{r3,r12}\n"
@@ -71,10 +71,13 @@ static __attribute__((noinline)) void compose62(void){
     for(int i=0;i<31;i++){
         int h=wireHeight62[i];
         if(!h)continue;
-        int a=support[i],b=support[i+1],slope=b-a;
+        // W4. The roadside wire follows the top of the stone wall or
+        // the shoulder when there is no wall. Do not use the distant bank.
+        int a=wall58[i],b=wall58[i+1],slope=b-a;
         int end=a>b?a:b;
         int y=(a<b?a:b)-h;
-        if(y<0)y=0;
+        // Row zero repeats in the downhill sky scroll, so reserve it.
+        if(y<1)y=1;
         int col=((samplePan>>3)+i)&63;
         int post=(col&(akagi?1:3))==0;
         const u32 *pat=meshInk62+(((akagi*2+post)*13+(slope+6))*12+h-1)*36;

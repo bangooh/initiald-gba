@@ -98,7 +98,7 @@ static void taPresent(const void *src,int id){
 }
 static void taHeader(const char *title,const char *side,int gold){
     fillBox(0,24,240,136,NAVY);
-    dma(taArt+(gold?TA_GOLD:TA_BLUE),screen,240*24*2);
+    dma(taArt+9516+(gold?5760:0),screen,240*24*2);
     if(gold){
         textRun(6,5,title,DISPLAY_FACE,INK);textRun(8,5,title,DISPLAY_FACE,INK);
         textRun(7,4,title,DISPLAY_FACE,INK);textRun(7,6,title,DISPLAY_FACE,INK);

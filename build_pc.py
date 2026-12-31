@@ -1,4 +1,4 @@
-"""Build Initial D GBA v0.8.2 from a local copy of the pinned Reimagined repository."""
+"""Build Initial D GBA v0.8.3 from a local copy of the pinned Reimagined repository."""
 import argparse
 import json
 import os
@@ -80,7 +80,7 @@ def build(root, target):
                    for r in section['files'] if r['status']!='match']
             raise ValueError('Missing or different R75 inputs: '+', '.join(bad))
         print('Verified 268 sections and 72 runtime inputs. Linking...',file=sys.stderr,flush=True)
-        state['link'] = rom.link(data, target/'release')
+        state['link'] = rom.link(data, target/'release', root/'Native')
         state['rom_built'] = True
     except Exception as error:
         state['error'] = str(error)
@@ -99,7 +99,7 @@ def main():
         result = build(args.reimagined,args.output)
         print(result['link']['rom_sha256'],args.output.resolve()/'release'/rom.TARGET)
     except (OSError,ValueError,RuntimeError,subprocess.CalledProcessError) as error:
-        print(f'v0.8.2 build stopped: {error}',file=sys.stderr)
+        print(f'v0.8.3 build stopped: {error}',file=sys.stderr)
         return 1
     return 0
 

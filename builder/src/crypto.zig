@@ -19,7 +19,7 @@ export fn input_end(ctx: *Input, digest: *[32]u8, key: *[32]u8) void {
     var prk: [32]u8 = undefined;
     ctx.digest.final(digest);
     ctx.extract.final(&prk);
-    Mac.create(key, "Initial D GBA / 0.8.2 / ROM package\x01", &prk);
+    Mac.create(key, "Initial D GBA / 0.8.3 / ROM package\x01", &prk);
     std.crypto.secureZero(u8, &prk);
     std.crypto.secureZero(u8, std.mem.asBytes(ctx));
     std.heap.c_allocator.destroy(ctx);

@@ -26,7 +26,11 @@ static void incoming25(int pos,int photos){
     const u16 *src=photos?(n<96?photoMap25+(95-n)*7:0):(n<195?staffMap25+n*22:0);
     for(int i=0;i<width;i++){
         unsigned id=src?src[i]:0;
-        if(id)dma(rollTiles25[id],VR((tile+i)*64),64);
+        if(id&0x8000){
+            volatile u32 *dst=(volatile u32 *)VR((tile+i)*64);
+            const u8 *s=roll2bits7[id&0x7fff];
+            for(int k=0;k<16;k++)dst[k]=rollExpand7[s[k]];
+        }else if(id)dma(rollTiles25[id],VR((tile+i)*64),64);
         map[row*32+first+i]=id?tile+i:0;
     }
 }

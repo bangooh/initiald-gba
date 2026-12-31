@@ -236,6 +236,55 @@ static FAST unsigned addLoop(i16 *out,const pcm8 *src,unsigned end,unsigned pos,
 static FAST void addEffect(i16 *out,const pcm8 *src,int n){
     for(int i=0;i<n;i++)out[i]+=src[i];
 }
+// Only link battles own the unused tail of road staging after VRAM DMA.
+// One independent SFX packet per countdown refresh, with a complete
+// fallback when staging is unavailable. No score packets are touched.
+enum { SFX7W5=22,SFX8W5=13,SKIDW5=30,ALTW5=47,SFXNW5=SFX7W5+SFX8W5+SKIDW5+ALTW5 };
+static pcm8 *cacheW5;
+static unsigned packetsW5;
+static __attribute__((noinline)) void unpackW5(pcm8 *base){
+    unsigned k=packetsW5,b=k;
+    if(k>=SFXNW5)return;
+    unsigned id;
+    if(b<SFX7W5)id=S_IMPACT;
+    else if((b-=SFX7W5)<SFX8W5)id=S_IMPACT_BODY;
+    else if((b-=SFX8W5)<SKIDW5)id=S_SKID;
+    else {b-=SKIDW5;id=S_SKID_ALT;}
+    unsigned count=samples[id].length;
+    if((b<<8)<count){
+        count-=b<<8;
+        if(count>256)count=256;
+        // Reuse the IWRAM decoder without advancing either live voice.
+        // No additional stack buffer during linked loading.
+        static i16 scratchW5[256] __attribute__((aligned(4)));
+        FxStream saved=channels[1];
+        channels[1].key=~0u;
+        for(unsigned j=0;j<256;++j)scratchW5[j]=0;
+        mixSamples(scratchW5,1,id,b<<8,count);
+        channels[1]=saved;
+        pcm8 *dst=base+256*k;
+        for(unsigned j=0;j<count;++j)dst[j]=(pcm8)scratchW5[j];
+    }
+    ++packetsW5;
+    cacheW5=base;
+}
+static __attribute__((noinline)) unsigned skidW5(i16 *out,unsigned id,unsigned pos){
+    unsigned count=AUDIO_N;
+    if(cacheW5 && (id==S_SKID || id==S_SKID_ALT)){
+        unsigned n=256*(id==S_SKID?SKIDW5:ALTW5);
+        unsigned first=SFX7W5+SFX8W5+(id==S_SKID?0:SKIDW5);
+        unsigned ready=packetsW5>first?(packetsW5-first)*256:0;
+        if(n>ready)n=ready;
+        if(n>samples[id].length)n=samples[id].length;
+        if(pos<n){
+            unsigned take=n-pos<count?n-pos:count;
+            addEffect(out,cacheW5+256*(SFX7W5+SFX8W5+(id==S_SKID?0:SKIDW5))+pos,take);
+            pos+=take;count-=take;out+=take;
+            if(pos==samples[id].length)pos=0;
+        }
+    }
+    return count?mixSamples(out,0,id,pos,count):pos;
+}
 #include "../audio27/mix.h"
 #if defined(__arm__) && !defined(__thumb__)
 // A signed byte survives sign extension exactly when it fits.
@@ -262,7 +311,16 @@ static FAST void exportBlock(pcm8 *dst,const i16 *src){
 }
 #endif
 static __attribute__((noinline)) void clearBlock(i16 *data){
+#if defined(__arm__) && !defined(__thumb__)
+    // ARM7TDMI. The live stack block and both menu buffers are word aligned.
+    _Static_assert(AUDIO_N==264,"update six-word clear");
+    __asm__ volatile(
+        "mov r1,#0\n mov r2,#0\n mov r3,#0\n mov r4,#0\n mov r5,#0\n mov r6,#0\n"
+        ".rept 22\n stmia %0!,{r1-r6}\n .endr"
+        : "+&r"(data) :: "r1","r2","r3","r4","r5","r6","memory","cc");
+#else
     for(int i=0;i<AUDIO_N;i++)data[i]=0;
+#endif
 }
 static __attribute__((noinline)) void copyMirror(pcm8 *dst,const pcm8 *src,int n){
     typedef u32 Word __attribute__((may_alias));
@@ -350,7 +408,7 @@ static __attribute__((noinline)) void mixTo24(i16 *mix){
 #endif
         }
         if(music.skid>=0){
-            music.skidPos=mixSamples(mix,0,music.skid,music.skidPos>>14,AUDIO_N)<<14;
+            music.skidPos=skidW5(mix,music.skid,music.skidPos>>14)<<14;
         }
         if(music.effect>=0){
             const Clip *s=music.effect>=S_RELEASE24?samples24+(music.effect-S_RELEASE24):samples+music.effect;
@@ -360,6 +418,9 @@ static __attribute__((noinline)) void mixTo24(i16 *mix){
                 addEffect(mix,(const pcm8*)cues24Bank+s->offset+music.fxPos,n);
             else if(music.effect==S_CONFIRM)
                 addEffect(mix,(const pcm8*)audioBank+audioBank[RANS_INDEX+54]+music.fxPos,n);
+            else if(cacheW5 && packetsW5>=SFX7W5+SFX8W5 && ((music.effect==S_IMPACT && s->length<=256*SFX7W5) ||
+                                 (music.effect==S_IMPACT_BODY && s->length<=256*SFX8W5)))
+                addEffect(mix,cacheW5+(music.effect==S_IMPACT?0:256*SFX7W5)+music.fxPos,n);
             else mixSamples(mix,1,music.effect,music.fxPos,n);
             music.fxPos+=n;
             if(n==left)music.effect=-1;
@@ -411,6 +472,7 @@ static void audioPump(int menu){
             directDma((now&(PCM_WRAP-16u))+32);music.wrap=0;
         }
     }
+    int prior=(i16)(music.write-music.clock);
     music.clock=now;
     int ahead=(i16)(music.write-now);
     if(ahead<32){
@@ -421,9 +483,16 @@ static void audioPump(int menu){
     if(menu==1)report[31]=music.underruns;
     // Modal drawing can span several video frames. While racing the callback
     // runs just after each upload, so retain a shorter queue for low latency.
-    int target=menu?4*AUDIO_N-90:2*AUDIO_N-90;
+    // One LCD interval consumes exactly AUDIO_N samples. The upload
+    // moves within VBlank, so measure elapsed blocks relative to the
+    // previous service point, leaving half a block of jitter margin.
+    // Reacquire after menu, startup or long stalls.
+    int target=menu?4*AUDIO_N-90:((unsigned)(prior-560)<360u?prior-AUDIO_N/2:608);
     while(ahead<target){
-        if(menu==1)mixTo24(menuMix24);
+        if(menu&1){
+            static i16 live84[AUDIO_N] __attribute__((aligned(4)));
+            mixTo24(menu==1?menuMix24:live84);
+        }
         else mixBlock();
         ahead+=AUDIO_N;
     }

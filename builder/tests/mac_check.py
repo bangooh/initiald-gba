@@ -9,7 +9,7 @@ plist = plistlib.loads(info)
 resources = (root/'_CodeSignature/CodeResources').read_bytes()
 res = plistlib.loads(resources)
 names={str(f.relative_to(root)) for f in (root/'Resources').rglob('*') if f.is_file()}
-assert names == {'Resources/Builder.applescript','Resources/InitialD-082.idpkg'}
+assert names == {'Resources/Builder.applescript','Resources/InitialD-083.idpkg'}
 assert set(res['files2'])==names==set(res['files'])
 for name in names:
     content=(root/name).read_bytes()
@@ -20,7 +20,7 @@ assert info==Path('resources/Info.plist').read_bytes()
 binary = root/'MacOS'/plist['CFBundleExecutable']
 raw = binary.read_bytes()
 assert binary.stat().st_mode & 0o111
-assert plist['CFBundleShortVersionString']=='0.8.2' and plist['CFBundleVersion']=='82' and plist['LSMinimumSystemVersion']=='12.0'
+assert plist['CFBundleShortVersionString']=='0.8.3' and plist['CFBundleVersion']=='83' and plist['LSMinimumSystemVersion']=='12.0'
 rom=json.loads(Path('build/results.json').read_text())['rom_sha256']
 model = MachO(str(binary))
 assert len(model.headers)==2
@@ -31,7 +31,7 @@ for h in model.headers:
     assert h.offset % 16384==0 and h.header.filetype==2
     data = raw[h.offset:h.offset+h.size]
     assert rom.encode() in data
-    assert b'InitialD-082.idpkg' in data and b'/usr/bin/osascript' in data
+    assert b'InitialD-083.idpkg' in data and b'/usr/bin/osascript' in data
     libs=[d.split(bytes(1))[0].decode() for l,c,d in h.commands if l.cmd == 12]
     assert libs == ['/usr/lib/libSystem.B.dylib'],libs
     cmd = {l.cmd:c for l,c,d in h.commands}

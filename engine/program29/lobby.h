@@ -27,7 +27,7 @@ static const char *climate29(unsigned opts){
     return (opts&DAYLIGHT29)?"DRY / DAY":"DRY / NIGHT";
 }
 static void lobbyPaint29(unsigned opts,int row){
-    vsBox29("LINK BATTLE","GBA LINK CABLE");
+    vsBox29("LINK BATTLE",found84?"WIRELESS":"GBA LINK CABLE");
     centerText(120,29,"PLAYER 1 SETS THE COURSE",NORMAL,ICE);
     unsigned id=opts&31;
     const char *names[]={"COURSE",id>=16?"FIXED":id/2==4?"NIGHT ONLY":"CONDITIONS","BOOST","CONTACT"};
@@ -40,9 +40,16 @@ static void lobbyPaint29(unsigned opts,int row){
         textRun(16,y+5,names[i],NORMAL,i==row?TEXT:ICE);
         rightText(226,y+5,values[i],NORMAL,i==row?GOLD:TEXT);
     }
-    keyPrompt(8,124,"L",allow53?"ENTRY ON":"ENTRY OFF",SEA);keyPrompt(111,124,"R","CHALLENGE",RED);
+    if(found84){
+        keyPrompt(8,124,"L",muted84?"ENTRY OFF":"ENTRY ON",SEA);
+        rightText(230,126,muted84?"AUTO OFF":"AUTO MATCH",NORMAL,GOLD);
+    }else{
+        keyPrompt(8,124,"L",allow53?"ENTRY ON":"ENTRY OFF",SEA);
+        keyPrompt(111,124,"R","CHALLENGE",RED);
+        keyPrompt(94,146,"A","CONNECT",RED);
+    }
     keyPrompt(8,146,"D-PAD","CHANGE",SEA);
-    keyPrompt(94,146,"A","CONNECT",RED);keyPrompt(180,146,"B","BACK",EDGE);
+    keyPrompt(180,146,"B","BACK",EDGE);
     vsFlush29(VS_CONFIG29);
 }
 static void seatCard29(int index,int y){
@@ -61,11 +68,16 @@ static void proposal29(void){
     seatCard29(0,62);seatCard29(1,88);
     centerText(62,119,mode&SPEEDUP29?"BOOST ON":"BOOST OFF",NORMAL,ICE);
     centerText(177,119,mode&BODY29?"CONTACT ON":"CONTACT OFF",NORMAL,ICE);
-    keyPrompt(13,146,"A","READY",RED);keyPrompt(171,146,"B","BACK",EDGE);
+    keyPrompt(13,146,"START","READY",RED);keyPrompt(171,146,"B","BACK",EDGE);
     vsFlush29(VS_READY29);
+    // Neither a carried accelerator nor START held while connecting is consent.
+    prev=(~REG(0x130))&1023;
+}
+static inline int readyPress85(unsigned hit,unsigned keys){
+    return (hit&START)&&!(keys&SELECT);
 }
 static void waitCard29(int ready){
-    vsBox29("LINK BATTLE",ready?"CONFIRM":"GBA LINK CABLE");
+    vsBox29("LINK BATTLE",ready?"CONFIRM":wireless83?"WIRELESS":"GBA LINK CABLE");
     fillBox(12,51,216,42,NAVY);fillBox(12,51,3,42,SEA);
     centerText(120,62,ready==2?"RETURN TO LOBBY":ready?"READY":"CONNECTING",HEAVY,TEXT);
     centerText(120,79,"WAITING FOR THE OTHER PLAYER",NORMAL,ICE);
@@ -76,7 +88,9 @@ static void waitCard29(int ready){
 // A transition always closes SIO on both ends. The next stage starts
 // with a fresh handshake. Menu paint time never determines serial phase.
 static int meet29(const u16 *tx,u16 *rx,int words,int count,int phase){
-    waitCard29(phase);linkOpen29();
+    if(!solo84||phase)waitCard29(phase);
+    if(wireless83)return meet83(tx,rx,words*count,phase);
+    linkOpen29();
     int done=0,port=-1;
     for(int wait=0;wait<(phase==2?879:3600) && done<count;wait++){
         audioPump(1);slotWait30();
@@ -118,12 +132,16 @@ static int exchange29(unsigned opts){
     vs29.stamp=h;
     return 1;
 }
-static int accept29(void){
+static int checkReady84(void){
     u16 tx[]={LINK_HELLO29+1,vs29.mode,(u16)vs29.stamp,(u16)(vs29.stamp>>16)},rx[4];
     int port=meet29(tx,rx,4,1,1);
     if(port<0)return port;
     if(port!=(int)vs29.local)return -1;
     for(int i=0;i<4;i++)if(tx[i]!=rx[i])return -1;
+    return 1;
+}
+static int activate84(void){
+    int port=vs29.local;
     // Only change live race state. Never call commitDraft, addRanking or
     // settle19 for a cable race. Restore the driver from SRAM after exit.
     vs29.pending=0;vs29.ok=0;
@@ -136,10 +154,14 @@ static int accept29(void){
     debug=0;best=0;played=0;allow53=0;vs29.active=1;
     return 1;
 }
+static int accept29(void){
+    int r=checkReady84();
+    return r==1?activate84():r;
+}
 static void failCard29(void){
     vsBox29("LINK BATTLE","RECONNECT");
     centerText(120,61,"COULD NOT CONNECT",HEAVY,GOLD);
-    centerText(120,84,"CHECK BOTH GAMES AND THE CABLE",NORMAL,TEXT);
+    centerText(120,84,wireless83?"CHECK BOTH WIRELESS ADAPTERS":"CHECK BOTH GAMES AND THE CABLE",NORMAL,TEXT);
     keyPrompt(93,146,"A","BACK",EDGE);
     vsFlush29(VS_LOST29);
 }
@@ -199,16 +221,81 @@ static void resultGap32(void){
 }
 static int rematch32;
 #include "../challenge53/drop.h"
+// Use the cable proposal on both screens. A held accelerator or an
+// earlier menu confirmation cannot authorize a race.
+static __attribute__((noinline)) int confirm84(void){
+    proposal29();
+    for(;;){
+        blank();
+        int hit=btn53();
+        if((hit&B)||!idle83())return 0;
+        if(readyPress85(hit,prev))return checkReady84()==1;
+    }
+}
+// The bitmap proposal borrows the route and VRAM. Restore both on B,
+// without touching the solo clock, car physics, profile or ghost recorder.
+static __attribute__((noinline)) void resume84(void){
+    setBitmap();
+    for(int i=0;i<16;i++){
+        if(i<8)decodeChunk(tourRoads,(courseId>>1)*8+i,roadImage+i*4096);
+        else decodeChunk(i<12?world_back:world_actors,((courseId&~1u)+night)*4+(i&3),
+                         (i<12?skyImage:objectImage)+(i&3)*4096);
+        audioPump(3);
+    }
+    for(int i=0;i<((ROAD_END+513)>>9);++i){restoreRoad(i);audioPump(3);}
+    dma(letters,VR(0xd000),HSIZE);
+    oldAngle=shown=activeArt=navId=shownSignal=-1;meter.valid=0;
+    music.paused=0;state=RUN;data();
+}
+static __attribute__((noinline)) int listen84(void){
+    if(state!=RUN){
+        if(state!=COUNT&&wireless83){leave83(0);retry84=6;}
+        return 0;
+    }
+    if(seek84()!=1)return 0;
+    solo84=1;prev=~REG(0x130)&1023;
+    vs29.active=vs29.serial=vs29.local=0;vs29.outcome=VS_WAIT29;
+    unsigned opts=linkOptions32(courseId|(night?0:DAYLIGHT29)|
+                               (ROAD_WET?32:0)|SPEEDUP29|BODY29);
+    int r=exchange29(opts);
+    if(r!=1){
+        if(r==-2){videoBlank();stopRaster();DISPLAY=0;decline84();
+            videoBlank();raster53();DISPLAY=night?NIGHT_DISPLAY:0x1741;
+        }else{leave83(0);retry84=45;}
+        solo84=0;
+        return 1;
+    }
+    offer53=vs29.mode;
+    if(!notice53(1)){
+        // notice53 restored the HUD and armed raster DMA for the next frame.
+        solo84=0;return 1;
+    }
+    if(!confirm84()){
+        decline84();resume84();solo84=0;return 1;
+    }
+    music.paused=0;solo84=0;
+    reserved84=rematch32=1;taContinue=played=0;
+    state=MENU;mode19=STREET;timedMode=FREE_DRIVE;tick=0;
+    return 1;
+}
 static int lobby29(void){
+    if(reserved84){
+        reserved84=rematch32=0;
+        return activate84();
+    }
     unsigned opts=rematch32?vs29.mode:6|DAYLIGHT29|SPEEDUP29|BODY29;
     rematch32=0;
     int row=0,ready=0,redraw=1;
     vs29.active=vs29.serial=vs29.local=0;vs29.outcome=VS_WAIT29;
+    if(!pending53)release53();
+    if(!pending53&&!found84)detect84();
+    if(found84)opts=choice84;
     if(pending53){
         pending53=0;
         ready=promote53(opts);if(ready==1)redraw=0;
     }
     for(;;){
+        if(paired83)redraw=0;
         if(redraw){
             if(ready!=1)vs29.mode=linkOptions32(opts);
             if(ready<0)failCard29();
@@ -217,20 +304,42 @@ static int lobby29(void){
             redraw=0;
         }else blank();
         int k=(~REG(0x130))&1023;int hit=k&~prev;prev=k;
-        if(!hit)continue;
-        if(hit&B){
-            if(!ready)return 0;
-            ready=0;redraw=1;continue;
-        }
-        if(hit&(A|START)){
-            if(ready<0){ready=0;redraw=1;continue;}
-            int r=ready?accept29():exchange29(vs29.mode);
-            if(r==1&&ready)return 1;
-            ready=r==-2?0:r;redraw=1;continue;
+        if(found84){
+            if((hit&B)&&!paired83){choice84=opts;return 0;}
+            if((hit&L)&&!paired83){
+                muted84=!muted84;wait84=retry84=0;
+                if(muted84)leave83(0);else detect84();
+                redraw=1;continue;
+            }
+            if(!paired83&&seek84()<0){redraw=1;continue;}
+            if(paired83){
+                choice84=opts;
+                int status=exchange29(linkOptions32(opts));
+                if(status==-1){leave83(0);retry84=45;return 0;}
+                if(status==1){
+                    offer53=vs29.mode;
+                    if((!intrusion84||notice53(0))&&confirm84())return activate84();
+                }
+                decline84();return 0;
+            }
+            if(!hit)continue;
+        }else{
+            if(!hit)continue;
+            if(hit&B){
+                if(!ready)return 0;
+                ready=0;redraw=1;continue;
+            }
+            // The cable setup and error cards keep their original controls.
+            if(ready==1?readyPress85(hit,k):(hit&(A|START))){
+                if(ready<0){ready=0;redraw=1;continue;}
+                int r=ready?accept29():exchange29(vs29.mode);
+                if(r==1&&ready)return 1;
+                ready=r==-2?0:r;redraw=1;continue;
+            }
         }
         if(ready)continue;
-        if(hit&L){entry53();return 0;}
-        if(hit&R){
+        if(!found84 && (hit&L)){entry53();return 0;}
+        if(!found84 && (hit&R)){
             if(challenge53()){
                 opts=offer53;ready=promote53(opts);
             }
@@ -256,6 +365,11 @@ static int lobby29(void){
 // a connection error even if the local simulation already crossed a gate.
 static __attribute__((noinline)) int confirmMatch30(int result){
     u16 tx[4]={LINK_HELLO29+3,vs29.sig,(u16)(result+1),(u16)vs29.serial},rx[4];
+    if(wireless83){
+        if(sync83(AIR_FINISH83,tx,rx,4,180)!=1)return LINK_LOST29;
+        for(int i=0;i<4;i++)if(tx[i]!=rx[i])return LINK_MISMATCH29;
+        return result;
+    }
     // Keep SIO active long enough for P1 to consume the final latched
     // word, even if P1 had to skip a display frame. Do not clock over it.
     if(!vs29.local)for(int n=0;n<9;n++){audioPump(2);videoBlank();}
@@ -273,6 +387,7 @@ static __attribute__((noinline)) int confirmMatch30(int result){
     return LINK_LOST29;
 }
 static void closeMatch29(void){
+    cacheW5=0;packetsW5=0;
     int result=vs29.outcome;
 #ifdef DUSK_AUDIO
     music.effect=-1;menuAudio(-1);
@@ -283,7 +398,7 @@ static void closeMatch29(void){
         result=confirmMatch30(result);
     }
     vs29.outcome=result;
-    videoBlank();linkClose29();setBitmap();soundInit();
+    videoBlank();if(!wireless83)linkClose29();setBitmap();soundInit();
     int settled=result>=VS_TIMEUP29&&result<=VS_DRAW29;
 #ifdef DUSK_AUDIO
     // A draw or a failed connection gets no win or loss announcement.
@@ -310,6 +425,7 @@ static void closeMatch29(void){
     rematch32=0;
     for(int age=0;age<(settled?879:1200);age++){
         blank();int k=(~REG(0x130))&1023;int hit=k&~prev;prev=k;
+        if(wireless83 && air83.phase==AIR_FINISH83 && !idle83())paired83=0;
         if(age<15)continue;
         if(hit&B)break;
         if(hit&(A|START)){
@@ -317,6 +433,7 @@ static void closeMatch29(void){
             break;
         }
     }
+    leave83(!rematch32);
     vs29.active=0;played=0;taContinue=0;
     mode19=STREET;timedMode=FREE_DRIVE;state=MENU;tick=0;
 }

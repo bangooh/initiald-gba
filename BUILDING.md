@@ -8,7 +8,7 @@ This source release contains no game assets or playable ROM. Keep the source gam
 
 ## Current build
 
-The commands below build `v 0.8.2`. The ARM link stage updates the road, mountain background, roadside vegetation, projection tables and version label on a copy of verified conversion outputs. This version was tested with a pre-existing conversion cache. The [original build guide](https://github.com/bangooh/initiald-gba/blob/7776b083b01032a64786aaf07581e01f1588559f/README.md) and [release checksum](RELEASES.md#local-build-output) refer to the earlier release.
+The commands below build `v0.8.3`. Use Arm GNU G++ as well as GCC for the wireless adapter. The final link now renders both opponent views from the same verified Native models. The ARM link stage updates the road, mountain background, roadside vegetation, projection tables and version label on a copy of verified conversion outputs. This version was tested with a pre-existing conversion cache. The [original build guide](https://github.com/bangooh/initiald-gba/blob/7776b083b01032a64786aaf07581e01f1588559f/README.md) and [release checksum](RELEASES.md#local-build-output) refer to the earlier release.
 
 ### 1. Prepare the toolchain
 
@@ -23,7 +23,7 @@ Use a case-sensitive filesystem on Linux x86-64. Install Git, Python with `venv`
 | Zig | 0.15.2 (exact version required) |
 | Arm GNU GCC and binutils | 14.2.1 and 2.44 |
 
-Make sure `cc`, `c++`, `ffmpeg`, `arm-none-eabi-gcc`, `arm-none-eabi-nm`, and `arm-none-eabi-size` are on your `PATH`. Put `zig` on your `PATH` or set `ZIG` to the executable's full path.
+Make sure `cc`, `c++`, `ffmpeg`, `arm-none-eabi-gcc`, `arm-none-eabi-g++`, `arm-none-eabi-nm`, and `arm-none-eabi-size` are on your `PATH`. Put `zig` on your `PATH` or set `ZIG` to the executable's full path.
 
 ### 2. Get both repositories
 
@@ -67,7 +67,7 @@ Run Python without `-O` or `-OO`. The first argument to [build_pc.py](build_pc.p
 
 ### 4. Verify the ROM
 
-Your ROM is **`../tour-r75/release/TR75RED6.gba`**. From the `initiald-gba` directory, verify the file with the generated checksum.
+Your ROM is **`../tour-r75/release/InitialD-GBA-v0.8.3.gba`**. From the `initiald-gba` directory, verify the file with the generated checksum.
 
 ```sh
 (cd ../tour-r75/release && sha256sum -c SHA256SUMS)
@@ -76,7 +76,7 @@ Your ROM is **`../tour-r75/release/TR75RED6.gba`**. From the `initiald-gba` dire
 The 32 MiB ROM built from `main` has the following SHA-256 digest.
 
 ```text
-00a2436b5bc1c92d5198d5607ff47d531d2b0a7d6e43f515174f4dcd3cfdcb9b
+bc4311a5fa6963350996e117a295559d86aed2fd9a4f17bcd70ba0634a94625e
 ```
 
 To check the driver plate in game, enter a driver name and start a race in chase view. The first three characters should appear on the rear plate.
@@ -85,7 +85,7 @@ To check the driver plate in game, enter a driver name and start a race in chase
 
 | Path under `tour-r75/` | Contents |
 | --- | --- |
-| `release/TR75RED6.gba` | 33,554,432-byte GBA ROM |
+| `release/InitialD-GBA-v0.8.3.gba` | 33,554,432-byte GBA ROM |
 | `release/tour.elf` | ARM executable with debugging symbols |
 | `release/SHA256SUMS` | ROM checksum |
 | `verification.json` | Input hashes, conversion stages, and link checks |
@@ -98,6 +98,10 @@ To check the driver plate in game, enter a driver name and start a race in chase
 3. The builder compares [268 ROM sections](r75.csv) and [72 additional inputs](inputs.csv) against their expected hashes. Three sections share a single file, so the build uses 338 distinct files.
 4. [plates.py](plates.py) locates the rear plate in each of the 1,855 car poses before compilation. It checks that the plate fits within the sprite strips.
 5. [rom.py](rom.py) links the ARM code, verifies the embedded sections, checks memory limits and the save type, and compares the complete ROM with the expected SHA-256. The `release/` directory appears only after all checks pass.
+
+## Verification for v0.8.3
+
+The 268 source sections are checked before packing. Shared banks are included once. The final build verifies the packed sections and the entire 32 MiB image. The two opponent views are built from the pinned PC models at a distance of 9 m. Use a Linux system with room for intermediate files. Generated tables are temporary and must stay out of Git. Verification used the existing conversion cache, not a repeat of all seven conversion stages.
 
 ## Verification for v0.8.2
 

@@ -1,12 +1,12 @@
 #ifndef TOUR_CONFIG_H
 #define TOUR_CONFIG_H
-#define BUILDER_VERSION "0.8.2"
-#define ROM_VERSION "v0.8.2"
-#define PACK_NAME "InitialD-082.idpkg"
+#define BUILDER_VERSION "0.8.3"
+#define ROM_VERSION "v0.8.3"
+#define PACK_NAME "InitialD-083.idpkg"
 #define GD_SIZE 236940011u
 #define ROM_SIZE 33554432u
 #define HEADER_SIZE 52u
 #define PACKAGE_SIZE (HEADER_SIZE + ROM_SIZE + 16u)
-#define ROM_SHA256 "00a2436b5bc1c92d5198d5607ff47d531d2b0a7d6e43f515174f4dcd3cfdcb9b"
+#define ROM_SHA256 "bc4311a5fa6963350996e117a295559d86aed2fd9a4f17bcd70ba0634a94625e"
 #define GD_SHA256 "9be8db03c0f75415373937545786ac6f6b9d12627f0f0584ff9f2f5cd414cf8e"
 #endif

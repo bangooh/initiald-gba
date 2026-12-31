@@ -2,6 +2,28 @@
  // Sample the same camera rays and interpolate adjacent stations in Q8.
  // Rounding the world station first causes near columns to change abruptly.
 #include "../build/world/fine.h"
+// W4. Keep low slopes 1:1. Compress tall profiles before interpolation,
+// rather than clipping distinct perspective samples to the same height.
+// Leave 12 texture rows for wire and one for the repeated sky sample.
+// For d=max(0, projected-24), 24+round(32*d/(32+d)), saturated at 51.
+static const u8 bankHeight4[256]={
+    0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
+    16,17,18,19,20,21,22,23,24,25,26,27,28,28,29,30,
+    30,31,32,32,33,33,34,34,35,35,36,36,36,37,37,37,
+    38,38,38,39,39,39,39,40,40,40,40,41,41,41,41,42,
+    42,42,42,42,43,43,43,43,43,43,44,44,44,44,44,44,
+    44,44,45,45,45,45,45,45,45,45,46,46,46,46,46,46,
+    46,46,46,46,47,47,47,47,47,47,47,47,47,47,47,47,
+    47,48,48,48,48,48,48,48,48,48,48,48,48,48,48,48,
+    48,49,49,49,49,49,49,49,49,49,49,49,49,49,49,49,
+    49,49,49,49,49,49,50,50,50,50,50,50,50,50,50,50,
+    50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,
+    50,50,50,51,51,51,51,51,51,51,51,51,51,51,51,51,
+    51,51,51,51,51,51,51,51,51,51,51,51,51,51,51,51,
+    51,51,51,51,51,51,51,51,51,51,51,51,51,51,51,51,
+    51,51,51,51,51,51,51,51,51,51,51,51,51,51,51,51,
+    51,51,51,51,51,51,51,51,51,51,51,51,51,51,51,51,
+};
 static FAST __attribute__((minsize)) void cutBanks(void){
     const u8 *p=banks+bankOffset[courseId];
     int last[2]={15,15},lh[2]={0,0},lw[2]={0,0};
@@ -30,8 +52,9 @@ static FAST __attribute__((minsize)) void cutBanks(void){
             int w=b[0]*256+(b[4]-b[0])*f;
             int h=b[1]*256+(b[5]-b[1])*f;
             // Project top and shared seam relative to the opaque BG2 shoulder.
-            int wh=w?clamp(((((w*scale)>>12)-r+rowOrigin)*invSky+131072)>>18,0,60):0;
-            int hh=h?clamp(((((h*scale)>>12)-r+rowOrigin)*invSky+131072)>>18,wh,62):wh;
+            int wh=w?bankHeight4[clamp(((((w*scale)>>12)-r+rowOrigin)*invSky+131072)>>18,0,255)]:0;
+            int hh=h?bankHeight4[clamp(((((h*scale)>>12)-r+rowOrigin)*invSky+131072)>>18,0,255)]:wh;
+            if(hh<wh)hh=wh;
             // Account for the two scanlines per texel at the foot of the bank.
             int bias=frontView?1:3;
             if(wh && wh<8)wh=clamp(((wh*5+4)>>3)+bias,wh,8);

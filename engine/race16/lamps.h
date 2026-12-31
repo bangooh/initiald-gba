@@ -37,7 +37,18 @@ static u32 lighting[2][161];
 static u16 beamWindow[2][161];
 static const i16 (*beamRows27)[3];
 static int lampLine;
+// In the chase lens all flat rows past row 40 have a zero cap.
+// Invalidate both banks when changing camera or reloading the course.
+static int tailW5[2];
+static __attribute__((noinline)) void clearTailW5(int y){
+    int end=tailW5[bank];tailW5[bank]=y;
+    for(;y<end;++y){
+        beamWindow[bank][y]=0;
+        lighting[bank][y]=(u32)((63-y)&255)<<16;
+    }
+}
 static void prepareLamp27(void){
+    tailW5[0]=tailW5[1]=160;
     beamRows27=beamLookup[frontView];
 }
 // The sky's vertical scroll changes only when skyPrepare rebuilds skyRows.
@@ -95,7 +106,7 @@ static FAST void headlamps(int cam,int lateral){
         int cap=z[0];
         int span=z[1];
         int fade=z[2];
-        if(!cap){win[y]=0;bg[y]=(u32)((63-y)&255)<<16;continue;}
+        if(!cap){if(r>40){clearTailW5(y);return;}win[y]=0;bg[y]=(u32)((63-y)&255)<<16;continue;}
         if(!lampLine)lampLine=y;
         int center=120+(((car.x-lateral)*sc+524288)>>20);
         center-=(fade*cam)>>8;

@@ -87,9 +87,9 @@ static __attribute__((noinline)) void closeTree68(int type,int x,int foot,int he
     // Native-size case. Move the whole drawing while its foot is under
     // the road. Once the road would expose the base, keep it in contact.
     int base=foot;
-    if(foot>horizon+10){
+    if(foot>(horizon+10+hillDrop)){
         int projected=foot-(height-64);
-        base=projected<horizon+10?horizon+10:projected;
+        base=projected<(horizon+10+hillDrop)?(horizon+10+hillDrop):projected;
     }
     int slot=items;
     shape(type,x,base,64,flip);
@@ -102,9 +102,9 @@ static __attribute__((noinline)) void closeTree68(int type,int x,int foot,int he
     history68[index]=stamp;
     if((!first&&!(prev&1))||queued68>=12)return;
     int h=height>112?112:height;
-    if(height>112 && foot>horizon+9){
+    if(height>112 && foot>(horizon+9+hillDrop)){
         int shift=foot-(height-112);
-        foot=shift<horizon+9?horizon+9:shift;
+        foot=shift<(horizon+9+hillDrop)?(horizon+9+hillDrop):shift;
     }
     const u8 *p=whole68[h-65];
     int origin=foot-p[1]-64;

@@ -8,7 +8,7 @@ static unsigned char phase28;
 static void smallFace28(int x,int cy,int id,int selected,int locked){
     int width=selected?22:16,height=selected?28:21;
     int top=cy-height/2;
-    const u16 *picture=faces19[id]+PORTRAIT_START30;
+    const u16 *picture=locked?(const u16*)0x03000800u:portrait7(id);
     int dx=selected?(50<<12)/22:(50<<12)/16;
     int dy=selected?(64<<12)/28:(64<<12)/21;
     if(selected)borderBox(x-1,top-1,width+2,height+2,GOLD);
@@ -16,7 +16,7 @@ static void smallFace28(int x,int cy,int id,int selected,int locked){
         const u16 *src=picture+(v>>12)*PORTRAIT_STRIDE30;
         u16 *dst=screen+(top+j)*240+x;
         for(int i=0,u=dx/2;i<width;i++,u+=dx){
-            unsigned c=src[u>>12]&32767;
+            unsigned c=locked?0:(src[u>>12]&32767);
             if(locked)c=locked28[16*j+i];
             else if(!selected)c=((c&0x7bde)>>1)+((c&0x739c)>>2);
             dst[i]=c;
@@ -32,6 +32,9 @@ static void lineup28(int course,int selected,int choices,int overview){
     for(int i=0;i<count;i++){
         int active=i==selected;
         smallFace28(left,overview?99:92,legendId(course,i),active,i>=choices);
+#ifdef DUSK_AUDIO
+        if(i<choices)audioPump(1);
+#endif
         left+=(active?22:16)+gap;
     }
 }
