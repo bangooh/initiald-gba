@@ -1,7 +1,7 @@
 """Bake visibility after depth and alpha tests. Only stock wheel draws write IDs.
 From Tour: python3 -B corner43/bake.py Native
 """
-import sys,struct,tempfile,ctypes as ct,subprocess,multiprocessing as mp
+import os,sys,struct,tempfile,ctypes as ct,subprocess,multiprocessing as mp
 from pathlib import Path
 import numpy as np
 sys.path.insert(0,'garage/render')
@@ -81,17 +81,22 @@ def encode(groups):
     Path('corner43/contact.bin').write_bytes(s)
 if __name__=='__main__':
     arc=Path(sys.argv[1])
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name=='nt') as tmp:
         lib,lut=make.tools(tmp)
         src=Path('garage/render/player.cpp').read_text()
         assert src.count('out[pix]=index;')==1
         f=Path(tmp)/'tag.cpp'
         f.write_text(src.replace('out[pix]=index;','out[pix]=(byte8)color;'))
         so=Path(tmp)/'tag.so'
-        subprocess.run(['c++','-std=c++17','-fPIC','-shared','-O3',str(f),'-o',str(so)],check=True)
+        pic=[] if os.name=='nt' else ['-fPIC']
+        subprocess.run([os.environ.get('CXX','c++'),'-std=c++17',*pic,'-shared','-O3',str(f),'-o',str(so)],check=True)
         l=ct.CDLL(str(so))
         l.raster.argtypes=lib.raster.argtypes
         l.raster.restype=None
         lib=l
-        with ProcessPoolExecutor(max_workers=3,mp_context=mp.get_context('fork'),initializer=start) as w:
-            encode(list(w.map(vehicle,range(35))))
+        if 'fork' in mp.get_all_start_methods():
+            with ProcessPoolExecutor(max_workers=3,mp_context=mp.get_context('fork'),initializer=start) as w:
+                encode(list(w.map(vehicle,range(35))))
+        else:
+            start()
+            encode([vehicle(i) for i in range(35)])

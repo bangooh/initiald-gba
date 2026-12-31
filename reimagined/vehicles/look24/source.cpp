@@ -5,9 +5,16 @@
 #include <cstdlib>
 #include <set>
 #include <cstdio>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include <stdexcept>
 using namespace idas3::original;
 int main(int argc,char **argv){
+#ifdef _WIN32
+    _setmode(_fileno(stdout),_O_BINARY);
+#endif
     if(argc!=4&&argc!=5)return 1;
     const bool courses=argc==5;
     const int id=std::atoi(argv[1]);

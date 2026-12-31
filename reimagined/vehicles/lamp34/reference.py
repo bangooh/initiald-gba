@@ -130,5 +130,5 @@ def render(native_root, native, tmp, reference):
 if __name__ == '__main__':
     if not __debug__:
         raise RuntimeError('Enable Python assertions')
-    with tempfile.TemporaryDirectory() as temp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=sys.platform=='win32') as temp:
         render(Path(sys.argv[1]), Path(sys.argv[2]), Path(temp), Path(sys.argv[3]))

@@ -133,7 +133,7 @@ for (i,t),s in tiles.items():
         seen.add((i,a))
 out=Path('sign63')
 header=header.replace('by qa63/art.py.', 'by qa63/art.py and qa64/shape/rebake.py.')
-(out/'data.h').write_text(header+'static const Panel63 listPanel63[]={\n'+'\n'.join(lines)+'\n')
+(out/'data.h').write_text(header+'static const Panel63 listPanel63[]={\n'+'\n'.join(lines)+'\n', newline='\n')
 (out/'tiles.bin').write_bytes(b''.join(struct.pack('<BHH',b,t,len(v))+v for (b,t),v in tiles.items()))
 with open('qa64/shape/changed.csv','w',newline='')as f:
     w=csv.DictWriter(f,list(changed[0]));w.writeheader();w.writerows(changed)

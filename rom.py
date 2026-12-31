@@ -140,7 +140,7 @@ def stage(data, work):
         shutil.copyfile(p, to)
     from landscape.bake import generate as generate_optics
     generate_optics(work)
-    (work/'build/link.s').write_text(assemble(resources))
+    (work/'build/link.s').write_text(assemble(resources), newline='\n')
 
 
 def compile_arm(work, compiler):
@@ -253,7 +253,7 @@ def link(data, destination, native=None):
         output.mkdir()
         (output/TARGET).write_bytes(image)
         shutil.copyfile(elf, output/'tour.elf')
-        (output/'SHA256SUMS').write_text(f'{info["rom_sha256"]}  {TARGET}\n')
+        (output/'SHA256SUMS').write_text(f'{info["rom_sha256"]}  {TARGET}\n', newline='\n')
         require(not destination.exists() and not destination.is_symlink(), "Output already exists")
         output.rename(destination)
         return dict(info, toolchain=versions)

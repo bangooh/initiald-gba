@@ -76,9 +76,13 @@ def worker(job):
 
 if __name__=='__main__':
     from pack import pack
-    from multiprocessing import get_context
-    with tempfile.TemporaryDirectory() as tmp:
+    import multiprocessing as mp
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=sys.platform=='win32') as tmp:
         tmp=Path(tmp)
-        with get_context('fork').Pool(min(2,int(sys.argv[2]))) as pool:
-            pool.map(worker,[(Path(sys.argv[1]),tmp,i) for i in (0,1)])
+        tasks=[(Path(sys.argv[1]),tmp,i) for i in (0,1)]
+        if 'fork' in mp.get_all_start_methods():
+            with mp.get_context('fork').Pool(min(2,int(sys.argv[2]))) as pool:
+                pool.map(worker,tasks)
+        else:
+            for t in tasks: worker(t)
         pack(tmp)

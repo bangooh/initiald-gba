@@ -11,7 +11,7 @@ D,F,E=4.599998474,112.8542099,1.680000067
 # Use the same 54 distance stations as camera39/bake.py. Blend into
 # the reconstructed full-mesh projection before rounding either edge.
 stations=[i*.5 for i in range(-12,17)]+list(range(9,17))+list(range(20,85,4))
-with Path('common51/gain.h').open('w') as o:
+with Path('common51/gain.h').open('w', newline='\n') as o:
     print('// Inverse scale at 54 original mesh stations. 256 at d=0.',file=o)
     print('static const u16 depth51[66][54]={',file=o)
     for i,m in enumerate(model):
@@ -38,7 +38,7 @@ with Path('common51/gain.h').open('w') as o:
 # Unmodified rear contact in canvas coordinates.
 layouts=Path('share46/layout46.h').read_text().split('static const Parts46 parts46[]={')[1]
 core=np.array([list(map(int,re.findall(r'\d+',line)))[1:3] for line in layouts.splitlines() if line.strip().startswith('{')])*8
-with Path('common51/gain.h').open('a') as o:
+with Path('common51/gain.h').open('a', newline='\n') as o:
     print('// Rear axle midpoint. One stock view per heading, Q8 rows.',file=o)
     print('static const i16 rear51[35][53]={',file=o)
     for m in range(35):

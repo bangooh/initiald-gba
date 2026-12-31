@@ -36,7 +36,12 @@ if __name__=='__main__':
     fs=fs_table(arc)
     out=Path(sys.argv[2]);out.mkdir(parents=True,exist_ok=True)
     offsets=[list(map(int,s.split(','))) for s in re.findall(r'\{([0-9,]+)\}',Path('garage/render/player.h').read_text())]
-    with tempfile.TemporaryDirectory() as t:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name=='nt') as t:
         lib,lut=tools(t)
-        with mp.get_context('fork').Pool(int(sys.argv[3]) if len(sys.argv)>3 else 3,initializer=start) as pool:
-            pool.map(render,[33]+[i for i in range(2,35) if i!=33],chunksize=1)
+        order=[33]+[i for i in range(2,35) if i!=33]
+        if 'fork' in mp.get_all_start_methods():
+            with mp.get_context('fork').Pool(int(sys.argv[3]) if len(sys.argv)>3 else 3,initializer=start) as pool:
+                pool.map(render,order,chunksize=1)
+        else:
+            start()
+            for i in order: render(i)

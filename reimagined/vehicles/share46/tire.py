@@ -93,7 +93,7 @@ def generate(tour, out):
     for k in range(0,len(commands),12):
         output.append('    '+','.join(map(str, commands[k:k+12]))+',')
     output.extend(['};', '#endif', ''])
-    (out/'tire46.h').write_text('\n'.join(output))
+    (out/'tire46.h').write_text('\n'.join(output), newline='\n')
 
 
 if __name__ == '__main__':

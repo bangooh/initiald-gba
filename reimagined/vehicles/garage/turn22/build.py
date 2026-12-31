@@ -50,10 +50,13 @@ def render(i):
 
 def bake(folder,workers):
     global lib,lut
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name=='nt') as tmp:
         lib,lut = tools(tmp)
-        with mp.get_context('fork').Pool(workers, initializer=start, initargs=(folder,)) as pool:
-            return pool.map(render, range(1,35), chunksize=1)
+        if 'fork' in mp.get_all_start_methods():
+            with mp.get_context('fork').Pool(workers, initializer=start, initargs=(folder,)) as pool:
+                return pool.map(render, range(1,35), chunksize=1)
+        start(folder)
+        return [render(i) for i in range(1,35)]
 
 
 def unpack(stream, pos):
@@ -83,13 +86,14 @@ def reference_rows(patches):
 def verify(patches, blob):
     import ctypes as ct
     import subprocess
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name=='nt') as tmp:
         root = Path(tmp)
         (root/'turn.bin').write_bytes(blob)
+        note = '' if os.name == 'nt' else '.section .note.GNU-stack,"",%progbits\n'
         (root/'embed.s').write_text('.section .rodata\n.balign 4\n.global turnArt22\n'
-                                    'turnArt22: .incbin "turn.bin"\n'
-                                    '.section .note.GNU-stack,"",%progbits\n')
-        subprocess.run(['cc','-O2','-shared','-fPIC','-Wall','-Wextra','-Werror',
+                                    'turnArt22: .incbin "turn.bin"\n' + note)
+        pic = [] if os.name == 'nt' else ['-fPIC']
+        subprocess.run([os.environ.get('CC','cc'),'-O2','-shared',*pic,'-Wall','-Wextra','-Werror',
                         str(HERE/'test.c'),'embed.s','-o','test.so'],check=True,cwd=root)
         apply = ct.CDLL(str(root/'test.so')).testTurn22
         apply.argtypes = [ct.c_uint,ct.c_uint,ct.c_int,ct.c_void_p]

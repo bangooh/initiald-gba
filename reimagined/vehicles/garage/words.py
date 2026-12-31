@@ -60,7 +60,7 @@ sizes.append(len(d))
 if sys.byteorder!='little':indices.byteswap()
 Path('build/player20.tiles').write_bytes(table)
 Path('build/player20.ids').write_bytes(indices.tobytes())
-with Path('build/player20.h').open('w') as f:
+with Path('build/player20.h').open('w', newline='\n') as f:
     f.write('static const unsigned playerBank20[35]={'+','.join(map(str,base))+'};\n')
     f.write('static const unsigned playerPose20[35][53]={\n')
     for row in offsets:f.write('    {'+','.join(map(str,row))+'},\n')

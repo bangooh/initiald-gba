@@ -1,6 +1,6 @@
 """python3 color46/reset.py [--check] from Tour. Store the base colour of
 each lamp pixel so a light change need not decode a whole 8bpp body."""
-import ctypes,sys,struct,subprocess as sp,tempfile
+import ctypes,os,sys,struct,subprocess as sp,tempfile
 from pathlib import Path
 import numpy as np
 from generate import LUT
@@ -8,14 +8,15 @@ sys.path.insert(0,str(Path('lamp34').resolve()))
 from bank import Bank
 root=Path(__file__).resolve().parent
 bank=Bank()
-with tempfile.TemporaryDirectory() as tmp:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name=='nt') as tmp:
     asm=Path(tmp)/'lights.s'
+    note='' if os.name=='nt' else '.section .note.GNU-stack,"",%progbits\n'
     asm.write_text('.section .rodata\n.balign 4\n.global truenoArt\n'
                    'truenoArt: .incbin "lamp34/lights.bin"\n.balign 4\n'
-                   '.global turnArt22\nturnArt22: .incbin "garage/turn22/turn.bin"\n'
-                   '.section .note.GNU-stack,"",%progbits\n')
+                   '.global turnArt22\nturnArt22: .incbin "garage/turn22/turn.bin"\n' + note)
     lib=Path(tmp)/'lib.so'
-    sp.run(['cc','-I.','-O3','-fPIC','-shared','lamp34/test.c',asm,'-o',lib],check=True)
+    pic=[] if os.name=='nt' else ['-fPIC']
+    sp.run([os.environ.get('CC','cc'),'-I.','-O3',*pic,'-shared','lamp34/test.c',asm,'-o',lib],check=True)
     fn=ctypes.CDLL(str(lib)).readBody34
     def lit(buf,model,pose,lock,light):
         a=bytearray(buf)

@@ -83,7 +83,12 @@ class ReuseTests(unittest.TestCase):
 
     def test_linked_folder(self):
         (self.data/'sub').rename(self.root/'other')
-        (self.data/'sub').symlink_to(self.root/'other', target_is_directory=True)
+        try:
+            (self.data/'sub').symlink_to(self.root/'other', target_is_directory=True)
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) == 1314:
+                self.skipTest('symlink privilege required on Windows')
+            raise
         self.try_cache(False)
 
     def test_overwrite_by_a_later_stage(self):

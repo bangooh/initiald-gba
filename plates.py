@@ -116,4 +116,4 @@ def generate(build):
     for angle in range(-26, 27):
         lines.append('    {' + ','.join(str(_tilt(angle, dx)) for dx in range(-5, 6)) + '},')
     lines.append('};')
-    (build / 'plate_names.h').write_text('\n'.join(lines) + '\n', encoding='ascii')
+    (build / 'plate_names.h').write_text('\n'.join(lines) + '\n', encoding='ascii', newline='\n')

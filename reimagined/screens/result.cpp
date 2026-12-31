@@ -9,6 +9,10 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include <iostream>
 #include <bit>
 namespace idas3 {
@@ -35,6 +39,10 @@ static void send(const pixels& image){
     if(fwrite(image.data(),4,W*H,stdout)!=W*H)throw std::runtime_error("output");
 }
 int main(int argc,char** argv){
+#ifdef _WIN32
+    _setmode(_fileno(stdin),_O_BINARY);
+    _setmode(_fileno(stdout),_O_BINARY);
+#endif
     if(argc>1&&std::string(argv[1])=="pulse"){
         for(unsigned tick=0;tick<=2499;tick++)
             putchar(originalNetPasswordHighlight(tick).color&255);

@@ -1,18 +1,19 @@
 """Use the production C decoder on every angular pair, lock and heading."""
 import ctypes as ct
-import struct,subprocess,re
+import os,struct,subprocess,re
 from bake import HERE,FRONT,REAR
 
 def harness(tmp):
     asm=tmp/'embed.s'
+    note='' if os.name=='nt' else '.section .note.GNU-stack,"",%progbits\n'
     asm.write_text(f""".section .rodata
 .balign 4
 .global spinArt25
-spinArt25: .incbin "{HERE/'spin.bin'}"
-.section .note.GNU-stack,"",%progbits
-""")
+spinArt25: .incbin "{(HERE/'spin.bin').as_posix()}"
+{note}""")
     so=tmp/'read.so'
-    subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror','-O2','-fPIC','-shared',asm,
+    pic=[] if os.name=='nt' else ['-fPIC']
+    subprocess.run([os.environ.get('CC','cc'),'-std=c11','-Wall','-Wextra','-Werror','-O2',*pic,'-shared',asm,
                     HERE/'test.c','-lm','-o',so],check=True)
     dll=ct.CDLL(str(so))
     dll.test25.argtypes=[ct.c_int]*6+[ct.c_void_p]
@@ -23,14 +24,15 @@ def read_player(tmp,allg):
     assets=HERE.parent/'render'
     turns=HERE.parent/'turn22'
     asm=tmp/'turn.s'
+    note='' if os.name=='nt' else '.section .note.GNU-stack,"",%progbits\n'
     asm.write_text(f""".section .rodata
 .balign 4
 .global turnArt22
-turnArt22: .incbin "{turns/'turn.bin'}"
-.section .note.GNU-stack,"",%progbits
-""")
+turnArt22: .incbin "{(turns/'turn.bin').as_posix()}"
+{note}""")
     lib=tmp/'turn.so'
-    subprocess.run(['cc','-fPIC','-shared','-O2',turns/'test.c',asm,'-o',lib],check=True)
+    pic=[] if os.name=='nt' else ['-fPIC']
+    subprocess.run([os.environ.get('CC','cc'),*pic,'-shared','-O2',turns/'test.c',asm,'-o',lib],check=True)
     turn=ct.CDLL(str(lib)).testTurn22
     turn.argtypes=[ct.c_int]*3+[ct.c_void_p]
     turn.restype=None

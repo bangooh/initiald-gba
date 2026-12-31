@@ -30,7 +30,7 @@ def tree_hash(root, paths):
         src = root/name
         if not src.exists() or src.is_symlink() or not src.resolve().is_relative_to(root):
             raise ValueError(f"Missing or unsafe PC input {name}")
-        for path in sorted(src.rglob('*')) if src.is_dir() else [src]:
+        for path in sorted(src.rglob('*'), key=lambda p: p.relative_to(root).parts) if src.is_dir() else [src]:
             if path.is_symlink():
                 raise ValueError(f"Unexpected symbolic link in {name}")
             key = path.relative_to(root).as_posix()

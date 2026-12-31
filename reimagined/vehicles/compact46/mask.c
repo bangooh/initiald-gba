@@ -1,10 +1,17 @@
 /* Host only. Union every player body, light and wheel state. */
 #include "spin44/test.c"
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 static unsigned char full46[10240];
 static void merge46(void){
     for (int i=0;i<10240;++i)full46[i]|=output[i];
 }
 int main(void){
+#ifdef _WIN32
+    _setmode(_fileno(stdout),_O_BINARY);
+#endif
     FILE *f=fopen("garage/render/player.bin","rb");
     assert(f);
     for (unsigned m=0;m<35;++m)for(unsigned p=0;p<53;++p){

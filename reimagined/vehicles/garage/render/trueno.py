@@ -86,5 +86,5 @@ def bake(read,car,dest,lib,lookup):
 
 if __name__=='__main__':
     read,catalog=source(Path(sys.argv[1]))
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=sys.platform=='win32') as tmp:
         bake(read,catalog[0],HERE,*tools(tmp))

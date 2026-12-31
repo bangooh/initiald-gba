@@ -45,6 +45,6 @@ for (x,i,n),s in zip(stations,stacks):
 assert len(P)==sum(a[2] for a in stations)+102==2206 # 12 unreferenced kind 5 back panels excluded
 for name,arr in [('listStation63',L),('listPanel63',P)]:
  data=data.replace(get(name),'\n'+''.join('{'+','.join(map(str,v))+'},\n'for v in arr))
-(out/'data.h').write_text(data)
-(out/'tiny64.h').write_text('// Derived from source atlas coordinates in qa70/panels.py\nstatic const u16 mini64[]={\n'+''.join(','.join(map(str,M[j:j+24]))+',\n'for j in range(0,len(M),24))+'};\n')
+(out/'data.h').write_text(data, newline='\n')
+(out/'tiny64.h').write_text('// Derived from source atlas coordinates in qa70/panels.py\nstatic const u16 mini64[]={\n'+''.join(','.join(map(str,M[j:j+24]))+',\n'for j in range(0,len(M),24))+'};\n', newline='\n')
 print('panels',len(P),'restored',len(restored),'supplementary',len(added))

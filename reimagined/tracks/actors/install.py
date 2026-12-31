@@ -144,7 +144,7 @@ firstTree=shbase+len(cards);cards.extend(forestShapes)
 assert shbase+len(cards)<=256
 for levels in cards:rows+='{'+','.join('{%d,%d,%d}'%s for s in levels)+'},\n'
 rows+='};\nenum { WEATHER_FIRST70=%d, WEATHER_STEP70=%d, TREE_FIRST70=%d };\n'%(border,len(altlist),firstTree)
-(D/'cards.h').write_text(rows)
+(D/'cards.h').write_text(rows, newline='\n')
 for i,records in enumerate(new):
  buf=bytearray()
  for obj in records:

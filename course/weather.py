@@ -110,7 +110,7 @@ def store(host, build, info, path):
     cam.astype('<i2').tofile(D/'flockCam.bin')
     # Q6 metres. Transverse offset times reciprocal maps to display pixels.
     np.rint(128*256/(np.arange(481)/4).clip(8)).astype('<i2').tofile(D/'flockScale.bin')
-    (build/'tour/flock_period.h').write_text('#define FLOCK_LAP '+str(round(u[1068]*4096))+'\n')
+    (build/'tour/flock_period.h').write_text('#define FLOCK_LAP '+str(round(u[1068]*4096))+'\n', newline='\n')
     (build.parent/'qa69').mkdir(exist_ok=True)
     a = np.fromfile(build/'tour/lens.dat', '<i2').reshape(112, 3, 4)[:, 2, 2].astype('i8')
     q = (57*256*4096*256*64+8502*a)//(17004*a)
@@ -121,4 +121,4 @@ def store(host, build, info, path):
     for i in range(0, len(q), 8):
         s += '    '+','.join(map(str, q[i:i+8]))+',\n'
     s += '};\n'
-    (build.parent/'qa69/step.h').write_text(s)
+    (build.parent/'qa69/step.h').write_text(s, newline='\n')

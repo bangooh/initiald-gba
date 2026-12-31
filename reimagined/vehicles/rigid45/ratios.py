@@ -40,7 +40,7 @@ def layout(model, front, angles):
     fit=np.exp(np.array([x for x,n in groups for _ in range(n)])+ramp)
     assert np.all(np.diff(fit)>-1e-8) and np.all(fit[1:]/fit[:-1]<np.array(bounds)+1e-7)
     return raw, fit
-with (here/'shape.h').open('w') as f, (here/'ratios.csv').open('w',newline='') as g:
+with (here/'shape.h').open('w', newline='\n') as f, (here/'ratios.csv').open('w',newline='') as g:
     rows=csv.writer(g)
     rows.writerow(['index39','bumper','angle_index','median_projected_w_h','locked_w_h','q12'])
     print('// Generated from camera39/extents.bin by rigid45/ratios.py.',file=f)

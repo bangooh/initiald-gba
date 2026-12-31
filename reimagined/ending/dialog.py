@@ -106,7 +106,7 @@ def build(native, output):
         f.write('static const '+fmt+' '+name+'[]={\n')
         for i in range(0,len(nums),32):f.write('    '+','.join(map(str,nums[i:i+32]))+',\n')
         f.write('};\n')
-    with (output/'scene22/scripts.h').open('w') as f:
+    with (output/'scene22/scripts.h').open('w', newline='\n') as f:
         f.write('// Generated from the supplied English Legend and Bunta dialogue archives.\n')
         for sym,data in [('speakers22',names),('carWords22',cars)]:
             emit(f,'char *const',sym,[json.dumps(x) for x in data])

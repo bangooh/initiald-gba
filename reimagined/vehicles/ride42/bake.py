@@ -107,10 +107,14 @@ def pack(data):
 if __name__=='__main__':
     arc,work=map(Path,sys.argv[1:3])
     work.mkdir(exist_ok=True,parents=True)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name=='nt') as tmp:
         lib,table=make.tools(tmp)
-        with ProcessPoolExecutor(max_workers=int(sys.argv[3]) if len(sys.argv)>3 else 2,mp_context=multiprocessing.get_context('fork'),initializer=init) as jobs:
-            data=np.array(list(jobs.map(one,range(35))))
+        if 'fork' in multiprocessing.get_all_start_methods():
+            with ProcessPoolExecutor(max_workers=int(sys.argv[3]) if len(sys.argv)>3 else 2,mp_context=multiprocessing.get_context('fork'),initializer=init) as jobs:
+                data=np.array(list(jobs.map(one,range(35))))
+        else:
+            init()
+            data=np.array([one(i) for i in range(35)])
     np.save(work/'ref.npy',data)
     print(data.min((0,1,2)),data.max((0,1,2)))
     Path('ride42/surfaces.bin').write_bytes(pack(data))

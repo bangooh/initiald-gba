@@ -43,7 +43,7 @@ def generate(out):
             output.append('    '+','.join(map(str, data[k:k+16]))+',')
         output.append('};')
     output.extend(['#endif', ''])
-    (out/'upload46.h').write_text('\n'.join(output))
+    (out/'upload46.h').write_text('\n'.join(output), newline='\n')
     sizes = [b-a-1 for a, b in zip(offsets, offsets[1:]+[len(commands)])]
     print('layouts', len(offsets), 'commands', len(commands), 'runs min/max', min(sizes), max(sizes))
 

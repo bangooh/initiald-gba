@@ -53,7 +53,12 @@ class PCBuildTests(unittest.TestCase):
                 verify.verify(self.pc)
 
     def test_symlink_denied(self):
-        (self.src/'link').symlink_to(self.blob)
+        try:
+            (self.src/'link').symlink_to(self.blob)
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) == 1314:
+                self.skipTest('symlink privilege required on Windows')
+            raise
         with self.assertRaises(ValueError):
             self.digest()
 

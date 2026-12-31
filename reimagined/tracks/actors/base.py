@@ -45,7 +45,7 @@ def make_shapes():
            'static const Shape signShapes[][5]={']
     for t in result:lines.append('{'+','.join('{%d,%d,%d}'%x for x in t)+'},')
     lines.extend(['};',''])
-    (root/'shapes.h').write_text('\n'.join(lines))
+    (root/'shapes.h').write_text('\n'.join(lines), newline='\n')
 
 
 def concrete(src):

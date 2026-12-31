@@ -16,7 +16,7 @@ for m in range(35):
         assert samples and all(0<cut<=63 for cut,_,_ in samples)
         row.append(tuple(avg([v[i] for v in samples]) for i in [1,2]))
     rows.append(row)
-with out.open('w') as f:
+with out.open('w', newline='\n') as f:
     print('// Mean pitch/roll sensitivities in pixels per radian from ride42/surfaces.bin.',file=f)
     print('static const signed char motionSlope51[35][53][2]={',file=f)
     for row in rows:

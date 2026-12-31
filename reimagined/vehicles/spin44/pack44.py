@@ -1,12 +1,14 @@
 """Select rear rim samples and retain the original phase zero for each pixel."""
 from pathlib import Path
-import numpy as np,sys,struct,csv,ctypes as ct,tempfile,subprocess
+import numpy as np,os,sys,struct,csv,ctypes as ct,tempfile,subprocess
 HERE=Path(__file__).resolve().parent
 def overlays(tmp):
     s=tmp/'steering.s'
-    s.write_text('.section .rodata\n.balign 4\n.global truenoArt\ntruenoArt: .incbin "lamp34/lights.bin"\n.balign 4\n.global turnArt22\nturnArt22: .incbin "garage/turn22/turn.bin"\n.section .note.GNU-stack,"",%progbits\n')
+    note='' if os.name=='nt' else '.section .note.GNU-stack,"",%progbits\n'
+    s.write_text('.section .rodata\n.balign 4\n.global truenoArt\ntruenoArt: .incbin "lamp34/lights.bin"\n.balign 4\n.global turnArt22\nturnArt22: .incbin "garage/turn22/turn.bin"\n' + note)
     so=tmp/'lamps.so'
-    subprocess.run(['cc','-O3','-fPIC','-shared','-DLAMP34_PORTABLE','-I.','lamp34/test.c',s,'-o',so],check=True)
+    pic=[] if os.name=='nt' else ['-fPIC']
+    subprocess.run([os.environ.get('CC','cc'),'-O3',*pic,'-shared','-DLAMP34_PORTABLE','-I.','lamp34/test.c',s,'-o',so],check=True)
     f=ct.CDLL(str(so)).readBody34
     f.argtypes=[ct.c_int]*4+[ct.c_void_p];f.restype=None
     return f
@@ -71,5 +73,5 @@ def compress(folder,tmp,limit=39100):
         w=csv.writer(f);w.writerow(('model','heading','candidates','animated','static_sse','recovered_sse'));w.writerows(rows)
     print('23-phase rear pixels, models 2..34:',len(bank),'bytes, fields sums',np.sum(rows,axis=0),'visible poses',sum(r[3]!=0 for r in rows))
 if __name__=='__main__':
-    with tempfile.TemporaryDirectory() as d:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name=='nt') as d:
         compress(Path(sys.argv[1]),Path(d),int(sys.argv[2]) if len(sys.argv)>2 else 39100)

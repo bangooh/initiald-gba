@@ -128,7 +128,7 @@ def generate(tour, out):
              'static const Layout46 layout46[35][53]={']
     unique = {}
     counts = Counter()
-    with tempfile.TemporaryDirectory(dir=out) as tmp, open('garage/render/player.bin', 'rb') as f:
+    with tempfile.TemporaryDirectory(dir=out, ignore_cleanup_errors=sys.platform=='win32') as tmp, open('garage/render/player.bin', 'rb') as f:
         overlay = overlays(Path(tmp))
         for model, row in enumerate(offsets):
             lines.append(' {')
@@ -146,7 +146,7 @@ def generate(tour, out):
         items = ','.join('{'+nums(r)+'}' for r in rects)
         lines.append(' {'+str(len(rects))+',{'+items+'}},')
     lines.extend(['};', '#endif', ''])
-    (out/'layout46.h').write_text('\n'.join(lines))
+    (out/'layout46.h').write_text('\n'.join(lines), newline='\n')
     print('Covered', sum(counts.values()), 'poses. OBJ counts:', sorted(counts.items()))
 
 

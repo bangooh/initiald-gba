@@ -274,8 +274,8 @@ def routes(host, build, program):
         lines.append('    {'+','.join(map(str, ext+[2147483647]*(3-len(ext))))+'},')
         info.append(dict(id=i, name=names[idx], code=code, direction=direction, start=start, goal=size, gates=cp, bends=len(bends), limits=limits, rail_m=bits.sum(0).tolist(), scene=scene))
         print(i, code, cp, flush=True)
-    (T/'routes.h').write_text(decl+'static const Course tour[]={\n'+',\n'.join(tables)+'\n};\n')
-    (T/'extensions.h').write_text('// Q12 station. Source extensionIndices, independent of sectionIndices.\nstatic const int addAt[18][3]={\n'+'\n'.join(lines)+'\n};\n')
+    (T/'routes.h').write_text(decl+'static const Course tour[]={\n'+',\n'.join(tables, newline='\n')+'\n};\n', newline='\n')
+    (T/'extensions.h').write_text('// Q12 station. Source extensionIndices, independent of sectionIndices.\nstatic const int addAt[18][3]={\n'+'\n'.join(lines, newline='\n')+'\n};\n', newline='\n')
     return all_routes, info
 
 

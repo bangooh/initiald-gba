@@ -230,7 +230,7 @@ def player(p):
           'static const unsigned playerPose20[35][53]={']
     page+=['    {'+','.join(map(str,row))+'},' for row in poses]
     page+=['};','extern const u32 playerQuad23[];']
-    (p.target/'player23.h').write_text('\n'.join(page)+'\n')
+    (p.target/'player23.h').write_text('\n'.join(page)+'\n', newline='\n')
     p.emit('playerWords20',data);p.emit('playerArt20',stream);p.emit('playerQuad23',lut)
     size=len(stream)+len(data)+len(lut)
     print('Player32',tests,'matches',counts,'quad count',len(quad),'sizes',len(stream),len(data),len(lut),'total',size,'saved vs P23',3357828-size,flush=True)

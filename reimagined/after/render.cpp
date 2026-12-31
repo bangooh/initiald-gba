@@ -4,12 +4,19 @@
 #include <array>
 #include <cassert>
 #include <cstdio>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include <filesystem>
 #include "original_audio_dsp_runtime.h"
 #include "original_music_playback.h"
 #include "audio_peak_limiter.h"
 using namespace idas3;
 int main(int argc,char **argv){
+#ifdef _WIN32
+    _setmode(_fileno(stdout),_O_BINARY);
+#endif
     assert(argc==3);
     const auto id=unsigned(std::atoi(argv[2]));assert(id>=33&&id<=38);
     std::filesystem::path root=argv[1];

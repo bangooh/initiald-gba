@@ -117,7 +117,7 @@ def _previews(work):
     unique = {}
     indices = [unique.setdefault(raw[i:i+bank], len(unique)) for i in range(0, len(raw), bank)]
     header = 'static const u8 bank19[31]={' + ','.join(map(str, indices)) + '};\n'
-    (work/'build/poses19.h').write_text(header, encoding='ascii')
+    (work/'build/poses19.h').write_text(header, encoding='ascii', newline='\n')
     selected = b''.join(item[2*frame:3*frame] for item in unique)
     index, pool = merge(struct.iter_unpack('<4I', selected))
     ids = b''.join(struct.pack('<H', index[key]) for key in struct.iter_unpack('<4I', selected))
@@ -169,10 +169,12 @@ def _run(work, native):
     python('spin44/pack44.py', 'spins')
 
     # Union the decoded body, steering, lamp and wheel states on the host.
-    run('cc', '-O3', '-std=c11', '-I.', 'compact46/mask.c', 'compact46/banks.s',
+    cc = os.environ.get('CC', 'cc')
+    cxx = os.environ.get('CXX', 'c++')
+    run(cc, '-O3', '-std=c11', '-I.', 'compact46/mask.c', 'compact46/banks.s',
         '-lm', '-o', 'compact46/mask')
     with (work/'compact46/mask.bin').open('wb') as stream:
-        run('./compact46/mask', stdout=stream)
+        run(str(work/'compact46/mask'), stdout=stream)
     python('compact46/bake.py')
     python('share46/layout_small.py', '.', 'share46')
     python('share46/clear.py')
@@ -184,8 +186,9 @@ def _run(work, native):
                'car_appearance_config', 'car_wheel_offsets', 'car_render_frame', 'matrix')
     tmp = work/'tuning'
     tmp.mkdir()
-    run('c++', '-std=c++20', '-O0', '-ffp-contract=off', '-fno-fast-math',
-        '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-I.',
+    link = ['-fuse-ld=lld', '-Wl,-Xlink=/force:unresolved'] if os.name == 'nt' else []
+    run(cxx, '-std=c++20', '-O0', '-ffp-contract=off', '-fno-fast-math',
+        '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', *link, '-I.',
         '-I'+str(native/'src'), 'look24/source.cpp',
         *(native/'src'/f'original_{s}.cpp' for s in sources), '-o', tmp/'produce')
     python('look24/generate.py', native, tmp)
@@ -198,7 +201,7 @@ def build(native: Path, output: Path):
     native, output = Path(native).resolve(), Path(output).resolve()
     if not (native/'data/original_models/car_catalog.json').is_file():
         raise FileNotFoundError('Expected a Native directory with original_models')
-    with tempfile.TemporaryDirectory(prefix='tour-vehicles-') as name:
+    with tempfile.TemporaryDirectory(prefix='tour-vehicles-', ignore_cleanup_errors=os.name == 'nt') as name:
         work = Path(name)
         _prepare(work, output)
         _run(work, native)

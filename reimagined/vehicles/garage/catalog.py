@@ -164,4 +164,4 @@ static inline u16 paintSwatch20(int model,int paint){
     return '\n'.join(lines)+'\n'
 
 if __name__=='__main__':
-    (HERE/'catalog.h').write_text(generate(sys.argv[1]),encoding='ascii')
+    (HERE/'catalog.h').write_text(generate(sys.argv[1]),encoding='ascii', newline='\n')

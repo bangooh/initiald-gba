@@ -2,7 +2,7 @@
 Offline generation only. Uses the player renderer, NumPy, SciPy, Pillow
 and the local host C compiler. The generated C header is self-contained."""
 from pathlib import Path
-import sys,csv,ctypes,subprocess,tempfile,argparse
+import os,sys,csv,ctypes,subprocess,tempfile,argparse
 sys.dont_write_bytecode=True
 import numpy as np
 HERE=Path(__file__).resolve().parent
@@ -99,10 +99,10 @@ def audit(tmp,frames):
     # Compare all 10,240 bytes against an original add_plate stamp. Ensure
     # neither the lamp nor the steering overlay moves or changes this plate.
     asm=tmp/'art.s'; c=tmp/'check.c'; so=tmp/'test.so'
+    note='' if sys.platform=='win32' else '.section .note.GNU-stack,"",%progbits\n'
     asm.write_text('.section .rodata\n.balign 4\n.global truenoArt\n'
                    'truenoArt: .incbin "lamp34/lights.bin"\n.balign 4\n'
-                   '.global turnArt22\nturnArt22: .incbin "garage/turn22/turn.bin"\n'
-                   '.section .note.GNU-stack,"",%progbits\n')
+                   '.global turnArt22\nturnArt22: .incbin "garage/turn22/turn.bin"\n' + note)
     c.write_text(r'''
 #include <string.h>
 #include "lamp34/test.c"
@@ -129,7 +129,8 @@ int verify(unsigned preset,unsigned pose,unsigned model,const u8 *old,const u8 *
     return memcmp(got+EDGE,old,N)?-4:0;
 }
 ''')
-    subprocess.run(['cc','-std=c11','-O3','-shared','-fPIC','-DLAMP34_PORTABLE',
+    pic=[] if sys.platform=='win32' else ['-fPIC']
+    subprocess.run([os.environ.get('CC','cc'),'-std=c11','-O3','-shared',*pic,'-DLAMP34_PORTABLE',
                     '-I.',c,asm,'-o',so],check=True)
     f=ctypes.CDLL(str(so)).verify
     f.argtypes=[ctypes.c_uint]*3+[ctypes.c_char_p]*4
@@ -146,12 +147,12 @@ def main():
     rows=list(frames())
     h=pack(rows)
     name='plate46.h'
-    with tempfile.TemporaryDirectory(dir=HERE) as scratch:
+    with tempfile.TemporaryDirectory(dir=HERE, ignore_cleanup_errors=sys.platform=='win32') as scratch:
         tmp=Path(scratch)
-        (tmp/name).write_text(h)
+        (tmp/name).write_text(h, newline='\n')
         audit(tmp,rows)
     if args.check:assert (HERE/name).read_text()==h
-    else:(HERE/name).write_text(h)
+    else:(HERE/name).write_text(h, newline='\n')
     print('PASS',len(rows),'unambiguous plate positions;',sum(len(r[-1]) for r in rows),'changed pixels;',
           len(rows)*68,'light/steering combinations; Quick unchanged; 64-byte guards intact')
 if __name__=='__main__':main()

@@ -14,8 +14,9 @@ def build(n, root, out):
     lib = n / 'vendor/lz4'
     subprocess.run([os.environ.get('CC','cc'),'-c',lib/'lz4.c','-o',root/'lz.o'],check=True)
     units = 'native_assets native_asset_storage original_net_password original_time_attack_visit original_matrix'.split()
+    link = ['-fuse-ld=lld', '-Wl,-Xlink=/force:unresolved'] if os.name == 'nt' else []
     subprocess.run([os.environ.get('CXX','c++'),'-std=c++20','-O0','-g0','-ffp-contract=off',
-           '-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-I',src,'-I',lib,here/'result.cpp',
+           '-ffunction-sections','-fdata-sections','-Wl,--gc-sections',*link,'-I',src,'-I',lib,here/'result.cpp',
            *[src/(u+'.cpp') for u in units],root/'lz.o','-o',out],check=True)
     (root/'lz.o').unlink()
 
@@ -109,4 +110,4 @@ def bake(base,program,out):
     print(len(changes),'transitions,',length,'ROM bytes')
     out.write_text('// Rebuilt with result34/bake.py from the supplied menu assets.\n'+
         table('slot34',slots)+table('palette34',palette,'u16')+
-        table('pulse34',seq)+table('art34',blob))
+        table('pulse34',seq)+table('art34',blob), newline='\n')

@@ -4,6 +4,11 @@
 #include "texture_skins.h"
 #include "unity_ui_capture.h"
 #include <iostream>
+#ifdef _WIN32
+#include <cstdio>
+#include <fcntl.h>
+#include <io.h>
+#endif
 namespace idas3 {
 void applyTextureSkin(const std::filesystem::path&,std::span<NativeImage>){}
 void unityUiForgetTexture(const NativeImage&){}
@@ -11,6 +16,9 @@ bool unityUiTriangle(const std::uint32_t*,int,int,const NativeImage&,UnityUiVert
 bool unityUiCopyImage(const std::uint32_t*,int,int,const NativeImage&,float,float,float,float,float){return false;}
 }
 int main(int argc,char**argv){
+#ifdef _WIN32
+    _setmode(_fileno(stdout),_O_BINARY);
+#endif
     if(argc!=2)return 1;
     using namespace idas3;
     idas3::original::OriginalEnding ending;

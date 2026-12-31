@@ -112,7 +112,7 @@ assert np.all(np.abs(np.diff(m,axis=0))<=1)
 assert np.all((np.diff(m,axis=1)>=0)&(np.diff(m,axis=1)<=2))
 assert np.max(abs(m-mp))<=2 and not np.any(m[:,0]) and np.array_equal(m[-1],mp)
 def store():
- with (args.out/'fit.h').open('w') as f:
+ with (args.out/'fit.h').open('w', newline='\n') as f:
   print('// Absolute angle steps about the rear view. Rows 0..10 m every 0.5 m.',file=f)
   print('static const unsigned char aim44[21][27]={',file=f)
   for row in m:print(' {'+','.join(map(str,row))+'},',file=f)

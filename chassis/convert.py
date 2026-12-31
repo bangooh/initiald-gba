@@ -69,7 +69,7 @@ def build(root):
         exe = Path(tmp)/'footprint'
         subprocess.run([os.environ.get('CXX', 'c++'), '-O2', '-std=c++17',
                         Path(__file__).with_name('footprint.cpp'), '-o', exe], check=True)
-        shadow = subprocess.check_output([exe])
+        shadow = subprocess.check_output([exe]).replace(b'\r\n', b'\n')
     for name, data in (('plane47/levels.h', levels), ('plane47/pivots.h', pivots),
                        ('ghost31/footprint.inc', shadow)):
         path = root / name

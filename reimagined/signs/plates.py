@@ -173,8 +173,8 @@ for name,arr in [('Station',stations),('Panel',extras)]:
 mini=mini.split('};')[0].rstrip().rstrip(',')+',\n'+''.join(','.join(map(str,mp[k:k+24]))+',\n'for k in range(0,len(mp),24))+'};\n'
 with (dest/'matched.csv').open('w',newline='')as fp:
  w=csv.writer(fp);w.writerow('route record metre material chunk batch part chart face12 marker sideQ8 topQ6 bottomQ6 spanQ6 small large tiny'.split());w.writerows(notes)
-(dest/'tiny64.h').write_text(mini);(dest/'tiles.bin').write_bytes(data);(dest/'data.h').write_text(code)
+(dest/'tiny64.h').write_text(mini, newline='\n');(dest/'tiles.bin').write_bytes(data);(dest/'data.h').write_text(code, newline='\n')
 # The road atlas uses the pre-merge version until the last placement pass.
-(src/'tiny64.h').write_text(mini)
+(src/'tiny64.h').write_text(mini, newline='\n')
 (src/'tiles.bin').write_bytes(data)
-(src/'data.h').write_text(code)
+(src/'data.h').write_text(code, newline='\n')

@@ -199,4 +199,4 @@ def build(host, output):
     for routine, path in ((akina, 'fixed24/gutter_data24.h'), (tsuchi, 'gutter35/strip.h')):
         file = output / path
         file.parent.mkdir(exist_ok=True)
-        file.write_text(routine(host, courses))
+        file.write_text(routine(host, courses), newline='\n')

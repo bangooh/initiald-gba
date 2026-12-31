@@ -171,7 +171,7 @@ for i in range(18):
 assert len(stations)==len(g)==632
 with open('qa63/results/boards.csv','w')as f:
  w=csv.writer(f);w.writerow('route record metre sideQ8 material face x0 y0 x1 y1 flipx flipy aspect topQ6 bottomQ6 tile8 tile16 spanQ6'.split());w.writerows(refs)
-with (out/'data.h').open('w')as f:
+with (out/'data.h').open('w', newline='\n')as f:
  f.write('// Generated from supplied scene geometry and material UVs by qa63/art.py.\n')
  for i,m in maps.items():
     f.write(f'static const u16 boardIndex{i}[]={{\n')

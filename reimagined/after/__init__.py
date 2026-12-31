@@ -157,7 +157,7 @@ def pack(native, output, work, streams):
     dest = output/'build/x31'
     dest.mkdir(parents=True, exist_ok=True)
     (dest/'after.bin').write_bytes(data)
-    (dest/'banks.h').write_text('\n'.join(text)+'\n')
+    (dest/'banks.h').write_text('\n'.join(text)+'\n', newline='\n')
 
 
 def build(native, output):

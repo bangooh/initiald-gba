@@ -158,7 +158,7 @@ def seams(build):
     packed = mask[..., ::2]|(mask[..., 1::2]<<4)
     (build/'mask59.dat').write_bytes(packed.tobytes())
     cuts = heights.min(-1) | ((8-heights.max(-1))<<4)
-    with open(build/'cuts59.h', 'w')as f:
+    with open(build/'cuts59.h', 'w', newline='\n')as f:
         f.write('static const u8 skyCut23[1024] __attribute__((used))={\n')
         for r in cuts.reshape(-1, 16):
             f.write(','.join(map(str, r))+',\n')

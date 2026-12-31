@@ -2,7 +2,7 @@
 From Tour, python3 garage/preview/preview.py Native
 Requires numpy, scipy, Pillow and C++17. No ROM/toolchain dependencies.
 """
-import sys, tempfile, subprocess, ctypes as ct, json, struct
+import os, sys, tempfile, subprocess, ctypes as ct, json, struct
 from pathlib import Path
 import numpy as np
 from scipy.ndimage import gaussian_filter
@@ -24,7 +24,8 @@ def assets(native):
 
 def renderer(tmp):
     lib = Path(tmp)/'draw.so'
-    subprocess.run(['c++','-std=c++17','-O3','-shared','-fPIC',str(ROOT/'render.cpp'),'-o',str(lib)],check=True)
+    pic = [] if os.name == 'nt' else ['-fPIC']
+    subprocess.run([os.environ.get('CXX','c++'),'-std=c++17','-O3','-shared',*pic,str(ROOT/'render.cpp'),'-o',str(lib)],check=True)
     draw=ct.CDLL(str(lib)).draw
     draw.argtypes=[ct.c_void_p,ct.c_int,ct.c_void_p,ct.c_int,ct.c_int,ct.c_void_p,ct.c_void_p,ct.c_int,ct.c_int]
     draw.restype=None
@@ -205,7 +206,7 @@ def generate(folder):
     starts=bytearray(36)
     pix=bytearray()
     palettes=bytearray()
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name=='nt') as tmp:
         draw=renderer(tmp)
         for i,car in enumerate(catalog):
             assert car['car_index']==i

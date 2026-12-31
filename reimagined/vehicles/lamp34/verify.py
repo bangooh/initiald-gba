@@ -2,6 +2,7 @@
 import csv
 import ctypes as ct
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -24,17 +25,18 @@ def compile_test(assets, scratch):
     if assets != scratch:
         shutil.copyfile(assets/'offsets.h', scratch/'offsets.h')
     asm = scratch/'embed.s'
+    note = '' if os.name == 'nt' else '.section .note.GNU-stack,"",%progbits\n'
     asm.write_text(f'''.section .rodata
 .balign 4
 .global truenoArt
-truenoArt: .incbin "{assets/'lights.bin'}"
+truenoArt: .incbin "{(assets/'lights.bin').as_posix()}"
 .balign 4
 .global turnArt22
 turnArt22: .incbin "garage/turn22/turn.bin"
-.section .note.GNU-stack,"",%progbits
-''')
+{note}''')
     so = scratch/'test.so'
-    subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-O2', '-fPIC', '-shared',
+    pic = [] if os.name == 'nt' else ['-fPIC']
+    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror', '-O2', *pic, '-shared',
                     '-I.', str(scratch/'test.c'), str(asm), '-o', str(so)], check=True)
     dll = ct.CDLL(str(so))
     dll.readBody34.restype = dll.readTurn22.restype = None
@@ -137,5 +139,5 @@ def verify(assets, scratch, ref=None):
 if __name__ == '__main__':
     if not __debug__:
         raise RuntimeError('Enable Python assertions')
-    with tempfile.TemporaryDirectory() as name:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name == 'nt') as name:
         verify(HERE, Path(name))
