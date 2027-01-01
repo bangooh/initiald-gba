@@ -32,22 +32,18 @@ def generate(work):
     for view in range(6):
         mode, front = divmod(view, 2)
 
-        def level(x):
-            return (x, 0, x + (x >> 1))[mode]
-
+        # Per lens depth in Q8 metres and vertical focal length / Z in Q9.
+        # The first transform is indexed by r=0 for horizon+1.
+        end = 3 if mode == 1 else (44 if front else 40)
         table = ['{0}'] * 3
-        for row in range(3, 47):
+        for row in range(3, end + 1):
             _, tex, scale, _ = sample(front, row)
-            d = tex - 120
-            if d <= 0:
-                break
-            gain = level(scale * 5 * 16) // (62 if front else 70)
-            base = level(d * 170 // (d + 600)) * 16
-            table.append(_braces(((tex * 32 + 2) // 5, min(gain, 32767), base, tex)))
+            table.append(_braces(((tex * 32 + 2) // 5,
+                                  round((row+1)*512/(0.98 if front else 1.68)))))
         rays.append(_braces(table))
-        ends.append(len(table))
-    if ends != [24, 43] * 3:
-        raise ValueError('Unexpected hill projection range')
+        ends.append(end)
+    if ends != [40, 44, 3, 3, 40, 44]:
+        raise ValueError('Unexpected projection range')
 
     beams, skies = [], []
     for front in (0, 1):
@@ -71,7 +67,7 @@ def generate(work):
     _emit(work / 'hill1/optics.h',
           [('HillRay bakedRay[6][48]', rays), ('u8 bakedEnd[6]', ends),
            ('u16 hillInv[64]', inv)],
-          '20c5c3e18eeb8301568939cdd06d2a8d554322997244f2917ddf7483494ecccd')
+          'b7ac1f54fd0152fc90479dacd0f0270281736e7fe4e4c7a11db302c356abfb83')
     _emit(work / 'race16/optics.h',
           [('i16 beamLookup[2][96][3]', beams), ('u8 skyLookup[2][19][160]', skies)],
           '1ea37439bbbde1228b400f39f6f2d013a3da8475f74c5db25959c097277113e5')

@@ -245,7 +245,7 @@ static __attribute__((noinline)) void rivalUpload(void){
 #else
     int shown=rival.pose+9*rival.lamps;
 #endif
-    if(rival.pose>=0 && rival.shown!=shown){
+    if(rival.pose>=0 && (rival.shown!=shown || tail18)){
 #ifdef S30_POSES
         copyRival30();
 #else

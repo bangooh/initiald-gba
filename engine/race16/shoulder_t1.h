@@ -29,24 +29,30 @@ static inline int rootT4(int *x,int r,int *foot,int right){
     if(*foot<159 && (flat<r || z[1]<=r+256) &&
        marginT4(*x,z[1],right)>=256){++*foot;return 0x400;}
     int need=(511-clear)>>8;
-    if(need>3)return 0xc00;
+    // At a crest expose the trunk behind the silhouette until a single
+    // pixel of clearance is enough. Do not drag it across the shoulder.
+    if(need>3 || (y==hillTop && need>1))return 0xc00;
     *x+=right?need:-need;
     return 0x400;
 }
-static __attribute__((noinline)) void shoulderT1(int type,int x,int r,int height,int flip,int record,int right){
+static HILL_ROM void shoulderT1(int type,int x,int r,int height,int flip,int record,int right,int low,int ink){
     if(height<4)return;
-    int foot=horizon+1+((r+128)>>8)-hillShift(r);
+    // Carry both the below-grade offset and the road profile in Q8.
+    int foot=((low?low:((horizon+1)<<8)+r)+128-hillCar(r))>>8;
+    int layer=0xc00;
     if(height<=64)height=treeMip68[height];
-    // Keep both the anchor and the sampled stem clear of the inner edge.
-    // The leftmost/rightmost point can differ after flipping or a mip change.
-    int h=height>64?64:height;
-    int dx=root70[((type-TREE_FIRST70)*2+flip)*130+2*h];
-    int inward=(right?dx<0:dx>0)?dx:0;
-    x+=inward;
-    int layer=rootT4(&x,r,&foot,right);
-    x-=inward;
-    // Match the last sampled opaque row, including the native sprite fallback.
-    if(height==8||height==16||height==32||height>=64)++foot;
+    if(!low){
+        // Keep both the anchor and the sampled stem clear of the inner edge.
+        // The leftmost/rightmost point can differ after flipping or a mip change.
+        int h=height>64?64:height;
+        int dx=stem9[stemRow9[(type-TREE_FIRST70)*2+flip]][h];
+        int inward=(right?dx<0:dx>0)?dx:0;
+        x+=inward;
+        layer=rootT4(&x,r,&foot,right);
+        x-=inward;
+        // Match the last sampled opaque row, including the native sprite fallback.
+        if(height==8||height==16||height==32||height>=64)++foot;
+    }
     int slot=items,request=queued68;
     int stretch=height>32&&signShapes[type][0].h==32;
     if(stretch)tall70(type,x,foot,height>64?64:height,flip);
@@ -56,18 +62,14 @@ static __attribute__((noinline)) void shoulderT1(int type,int x,int r,int height
     // closeTree68 assumes the trunk is hidden by the road on the
     // native fallback. Keep both native and queued versions grounded.
     Obj *o=obj+slot;
-    if(!stretch&&height>64)o->a=(o->a&~255)|((foot-64)&255);
+    if(!low&&!stretch&&height>64)o->a=(o->a&~255)|((foot-64)&255);
     // Apply the same depth result to normal and deferred affine draws.
-    o->c=(o->c&~0xc00)|layer;
+    // This mask also protects any native-scale fallback bound
+    // to a matrix request that cannot be granted this refresh.
+    if(stretch)forest9.fallback|=slots10[type*5];
+    o->c=(o->c&1023)|layer|ink;
     if(queued68>request){
         TreeRequest68 *q=requests68+request;
-        q->c=(q->c&~0xc00)|layer;
+        q->c=(q->c&1023)|layer|ink;
     }
-}
-// Leave the large non-verge fallback in ROM too. Small unmarked trees
-// keep using the hot path directly. No vertical change for either path.
-static __attribute__((noinline)) void tallSceneT1(int type,int x,int foot,int height,int flip,int record){
-    if(signShapes[type][0].h==32)tall70(type,x,foot,height,flip);
-    else if(height>64)closeTree68(type,x,foot,height,flip,record);
-    else shape(type,x,foot,height,flip);
 }

@@ -55,10 +55,19 @@ static __attribute__((noinline)) void drawDriverPlate(unsigned model,unsigned po
     for(int i=start;i<start+11-k;i++){
         unsigned x=centre[0]+i-5,y=centre[1]+plateTilt[pose][i]-2;
         const u8 *ink=driverInk[k][i];
-        for(unsigned j=0;j<5;j++){
-            u8 *p=(u8*)row42(x>>3,y+j);
-            p[x&7]=ink[j];
-        }
+        // All five samples stay in one tile column; move the pointer
+        // by a tile stride only when the glyph crosses a tile edge.
+        u8 *p=(u8*)row42(x>>3,y)+(x&7);
+        int jump=(y&24)==24?2496:448;
+        p[0]=ink[0];
+        if((y&7)==7)p+=jump;
+        p[8]=ink[1];
+        if((y&7)==6)p+=jump;
+        p[16]=ink[2];
+        if((y&7)==5)p+=jump;
+        p[24]=ink[3];
+        if((y&7)==4)p+=jump;
+        p[32]=ink[4];
     }
 }
 #endif

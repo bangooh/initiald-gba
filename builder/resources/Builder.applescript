@@ -1,11 +1,11 @@
 -- Only native dialogs run here. The C launcher builds the ROM and handles Finder.
 on run arguments
-    set appTitle to "Initial D GBA · ROM Builder 0.8.3"
+    set appTitle to "Initial D GBA · ROM Builder 0.8.4"
     try
         activate
         set dialogStep to item 1 of arguments
         if dialogStep is "choose" then
-            set intro to "Initial D for Game Boy Advance" & return & "v 0.8.3 · Bumper view · 32 MiB" & return & return & "Unofficial fan project by Bangoo." & return & "Select your language / 언어 선택"
+            set intro to "Initial D for Game Boy Advance" & return & "v 0.8.4 · Chase view and terrain · 32 MiB" & return & return & "Unofficial fan project by Bangoo." & return & "Select your language / 언어 선택"
             set languageChoice to button returned of (display dialog intro with title appTitle buttons {"Cancel", "English", "한국어"} default button "한국어" cancel button "Cancel")
             if languageChoice is "한국어" then
                 set langCode to "ko"
@@ -25,7 +25,7 @@ on run arguments
                 set cancelButton to "Cancel"
             end if
             set gdPath to POSIX path of (choose file with prompt gdPrompt)
-            set outputPath to POSIX path of (choose file name with prompt savePrompt default name "InitialD-GBA-v0.8.3.gba")
+            set outputPath to POSIX path of (choose file name with prompt savePrompt default name "InitialD-GBA-v0.8.4.gba")
             if (gdPath contains linefeed) or (gdPath contains return) or (outputPath contains linefeed) or (outputPath contains return) then error badPath
             display dialog (readyText & return & return & outputPath) with title appTitle buttons {cancelButton, buildButton} default button buildButton cancel button cancelButton
             return langCode & linefeed & gdPath & linefeed & outputPath

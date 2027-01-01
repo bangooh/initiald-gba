@@ -119,6 +119,7 @@ static void relocateTrees68(int begin,int end,int count);
 static __attribute__((noinline)) void board63(int record,int d){
     int first=items;
     emitBoard63(record,d);
+    for(int j=first;j<items;j++)protectTile10(obj[j].c);
     if((unsigned)(courseId-4)>=2 || items-first<2)return;
     int left=first;
     while(left>0 && ((obj[left-1].c>>10)&3)==3)left--;

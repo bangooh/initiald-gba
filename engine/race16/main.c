@@ -167,7 +167,10 @@ static const u8 railPattern23[256][16];
 // One occupancy bit and three material bits per side. Only the current
 // visible road rows are read. The union of all occupied sides skips
 // scanning an entire shoulder when its rail is absent.
-static u8 railSides[96] __attribute__((section(".data.railSides33")));
+// P16. The road raster begins at y >= 64. Reuse 24 unused sky
+// rows of its 32-bit centre array for the 96 per-row rail flags.
+_Static_assert(VERGE_TOP==0 && 24*sizeof(int)==96,"IWRAM sky prefix");
+#define railSides ((u8 *)(void *)visualX)
 #else
 static u8 railSides[96] __attribute__((section(".scratch")));
 #endif
@@ -564,6 +567,34 @@ static FAST __attribute__((naked)) unsigned raster27(const Raster27 *state,const
         "add r6,r6,#30720\n"
         "sub r6,r6,r9,asr #12\n"
 
+        // Same camera tilt for the optical centre, edge coordinates,
+        // reciprocal BG2 step and physical sprite scale. First two words
+        // of hillLift hold pivot row and Q20 pitch coefficient.
+        "ldr r10,=hillLift\n"
+        "ldr r9,[r10]\n"
+        "and r8,r9,#255\n"
+        "mov r11,#0\n"
+        "cmp r2,r8\n"
+        "bge 71f\n"
+        "add r10,r10,r2,lsl #1\n"
+        "ldrsh r10,[r10]\n"
+        "sub r8,r2,r8\n"
+        "rsb r10,r10,r8,lsl #4\n"
+        "mov r9,r9,asr #16\n"
+        "mul r8,r9,r10\n"
+        "mov r8,r8,asr #10\n"  // w-1 in Q14
+        "mul r10,r8,r5\n"
+        "add r5,r5,r10,asr #14\n"
+        "sub r9,r6,#30720\n"
+        "mul r10,r8,r9\n"
+        "add r6,r6,r10,asr #14\n"
+        "mul r10,r8,r8\n"
+        "sub r11,r8,r10,asr #14\n"
+        "mul r10,r11,r4\n"
+        "add r10,r10,#8192\n"
+        "sub r4,r4,r10,asr #14\n"
+        "71:\n"
+        "str r11,[sp,#32]\n"
         // The route station repeats across most near rows. Read the Edge
         // and packed rail flags from Game Pak ROM only when it changes.
         "add r8,r0,#8\n"
@@ -656,6 +687,10 @@ static FAST __attribute__((naked)) unsigned raster27(const Raster27 *state,const
         "ldr r5,=fineStep69\n"
         "add r5,r5,r2,lsl #1\n"
         "ldrh r5,[r5]\n"
+        "ldr r10,[sp,#32]\n"
+        "mul r10,r5,r10\n"
+        "add r10,r10,#8192\n"
+        "sub r5,r5,r10,asr #14\n"
         "mul r10,r5,r11\n"
         "add r10,r10,#8192\n"
         "mov r10,r10,asr #14\n"
@@ -835,6 +870,7 @@ static FAST void project(void){
 #endif
 #ifdef ARM_RASTER27
     int h=horizon+1;
+    hillApply(0);
     Raster27 data={
         160-h,tex+2,car.s+2048,ROAD_END,edges,ACTIVE.rails,lateral,cam,bend,decode,
         sf,endAt*10,turnIds,cueDict,visualX+h,visualScale+h,scanMeter+h,
@@ -974,29 +1010,65 @@ static FAST void project(void){
 #include "bank.h"
 #include "../wall62/draw.h"
 // About 120 cycles of its own per frame, so it does not need IWRAM.
-static __attribute__((noinline)) void finishMap(int link){
+static __attribute__((noinline)) void finishMap(int link,int initial,int entering){
     int cam=mapCam,lateral=mapLateral;
     // The time left to finish a panorama depends on the outgoing frame's
     // upload, the audio queue, both body decoders and this frame's weather.
     // During a burst of work keep the last complete image. Never discard
     // partially rendered columns or change the angle sampled by that job.
     int line=LINE;
-    int limit=link==3 ? 79 : link==2 ? 91 : link ? 84 : (timedMode==2 && courseId<16 ? 89 : courseId>=16 ? 69 : night ? 70 : 76);
+    int limit=link==3 ? 83 : link==2 ? 78 : link ? 77 : (timedMode==2 && courseId<16 ? 89 : courseId>=16 ? 69 : night ? 70 : 76);
     // After a full two-body upload leave the current panorama job
     // intact. Continue its first unfinished column on the next refresh.
     static int lent9;
+    // Preserve the existing single-device cadence.
+    // During a linked countdown the cars and view are stationary.
+    // Keep a complete ring in VRAM while the existing sample cache fills.
+    // Rebuild immediately on a lens change or any change of bearing.
+    if((link==1||link==2) && pending==0 && !freshLensT2 &&
+       (state==COUNT || (state==RUN && car.frames<=1)) && pan==activePan){
+        ready=0;
+        if(night)headlamps(cam,lateral);
+        else scrollSky33(160);
+        return;
+    }
+    if((link==1 || link==2) && night && (0x33u>>courseId&1) && limit>66)limit=66;
     int guard9=(!frontView && !lent9 && (link==1||link==2) &&
-            pending>=0 && line<160 && ((link==2 && pending==0 && line>=79 && copyCycles>=330) ||
-            (dirty && (line>=78 || (line>=68 && copyCycles>=330)))));
+            pending>=0 && line<160 && ((link==2 && line>=58 && copyCycles>=290) ||
+            (dirty && (line>=71 || (line>=60 && copyCycles>=300)))));
     lent9=guard9;
-    if(guard9 || (pending>=0 && (link==1 || link==2) && copyCycles>=690 && line>=60 && line<160) ||
+    // A re-entering opponent needs the bumper source and lens table
+    // decoded together. Preserve all background work until the next tick.
+    // A large upload may immediately precede a lens change. Keep the
+    // complete ring for this tick and resume at column zero with the
+    // new lens. The moving road and cars never wait on the ring.
+    if((pending==2 && (link==3||!link) && line>=(night?67:82) && line<160) ||
+       (frontView && (link==1||link==2) && pending==0 &&
+          ((ready && wireLive62 && !freshLensT2) ||
+           (freshLensT2 && copyCycles>=500 && state==RUN))) ||
+       (entering && pending>=0 && !freshLensT2) ||
+       ((link==1 || link==2) && line>=76 && line<160 && !frontView) || guard9 || (pending>=0 && (link==1 || link==2) && copyCycles>=445 && line>=59 && line<160) ||
        (pending==0 && line>=limit && line<160)){
         ready=0;
         pan=activePan;
+    }else if(pending==2){
+        if(wireLive62)compose62();
+        ready=1; pending=0; pan=activePan=samplePan;
     }else{
-        if(pending<=0){samplePan=pan;cutBanks();project62();}
+        int previous=activePan,stage=pending;
+        if(pending<=0){samplePan=pan;project62();}
         terrainMap(car.s,cam,link);
-        if(ready && wireLive62)compose62();
+        if(ready){
+            // The first link handshake is phase-sensitive. Delay only the
+            // opaque edge accent, which does not overlap the wire pixels.
+            if(!initial)capWall17();
+            if(wireLive62){
+                int beam=LINE;
+                if(stage>=0 && beam<160 && (((link==3 || (!link && !frontView)) && state==RUN && beam>=(night?56:62)) || ((link==1 || link==2) && beam>=(night?60:68)))){
+                    ready=0; pending=2; activePan=previous; pan=activePan;
+                }else compose62();
+            }
+        }
     }
     if(night)headlamps(cam,lateral);
     else scrollSky33(160);
@@ -1057,6 +1129,7 @@ static __attribute__((noinline)) void passCamera(void){
     }
 }
 #endif
+#include "../tree58/contact.h"
 static FAST void shape(int type,int x,int y,int target,int flip){
 #ifdef DUSK_SCENE
     const Shape *s=sceneShapes[type];
@@ -1148,6 +1221,7 @@ static FAST void shape(int type,int x,int y,int target,int flip){
     o->b=((x-w/2)&511)|(b<<14)|(mat?mat<<9:(flip?4096:0));
 #if defined(DUSK_SCENE) || defined(SIGN36_BAKED)
     o->c=s->attr;
+    forest9.busy|=shapeMask10(s);
 #else
     o->c=s->attr|((type==0||type==1||type==8)?0xc00:(type>=3&&type<=6)?0x400:0x800);
 #endif
@@ -1174,22 +1248,19 @@ static FAST void shape(int type,int x,int y,int target,int flip){
 #include "../sign36/mast37.h"
 #include "../sign63/draw.h"
 #endif
-#include "../tree58/contact.h"
 #include "../qa70/scale.h"
 #include "../qa71/park.h"
 #include "../qa68/canopy.h"
 #include "shoulder_t1.h"
-// Each sprite is anchored at its own distance along the control line.
-#if defined(SIGN36_BAKED) && defined(__clang__) && defined(__arm__)
-__attribute__((minsize))
-#endif
-static FAST void place(int type,int meter,int side,int tall,int flip,int rise,int record){
+// The station is the authoritative longitudinal coordinate for every tree.
+static FAST __attribute__((minsize)) void place(int type,int meter,int side,int tall,int flip,int rise,int record){
     int gap=meter*4096-car.s;
     if(gap<(frontView?4096:-3*4096)||gap>=80*4096)return;
     int idx=(gap>>10)+12;
     int ra=frontView?depth[idx][2]:mix(depth[idx][0],depth[idx][1]);
     int rb=frontView?depth[idx+1][2]:mix(depth[idx+1][0],depth[idx+1][1]);
     int r=ra+(((rb-ra)*(gap&1023))>>10);
+    if(hillEnd>3)r-=256;
 #ifdef DUSK_VISTA
     // The terrain renderer starts four rows below the horizon. Let the
     // treetops rise above that row gradually when they first come into view.
@@ -1301,7 +1372,8 @@ static FAST void place(int type,int meter,int side,int tall,int flip,int rise,in
 #else
     if(x<-36 || x>275)return;
     int scale=(pixels*(frontView?256:228)+128)>>8;
-    int foot=horizon+1+((r+128-(rise==VERGE_RISE_T1?0:((rise*scale)>>6)))>>8);
+    int root11=((horizon+1)<<8)+r-((tree && rise>=0)?0:((rise*scale)>>6));
+    int foot=(root11+128)>>8;
     int height=(tall*scale*205+262144)>>19;
     if(foot<=0 || foot>=160+32 || height<4)return;
     // BG2 occludes the portion below the visible shoulder. Do not
@@ -1312,22 +1384,17 @@ static FAST void place(int type,int meter,int side,int tall,int flip,int rise,in
         int dist=67*4096-gap;
         int grow=dist>>(frontView?9:8);
         if(grow<256)height=4+(((height-4)*grow+128)>>8);
-        if(rise==VERGE_RISE_T1){shoulderT1(type,x,r,height,flip,record,side>0);return;}
-        if(foot-(height<112?height:112)>=horizon+4)return;
-#if defined(SUMMIT_TILES) && defined(SIGN36_BAKED)
-        // Densest scanlines need the regular 8/16/32/64 mip whenever
-        // near native size. Ease onto each plateau by at most two pixels
-        // per input step. Never switch mip based on instantaneous load.
-        if((unsigned)height<=64)height=treeMip68[height];
-#endif
-        // W4. Unmarked vegetation belongs to the completed BG1 bank.
-        // Keep the contact cache in flat rows. Move the entire plant once,
-        // with the visible bank. BG2 still hides roots behind a crest.
-        foot=treeFoot58(type,flip,x,foot,height,record)+hillDrop;
-        if(height>32){tallSceneT1(type,x,foot,height,flip,record);return;}
-        seed=0;
+        // A standing tree keeps its palette. The camera moves the
+        // colours in that palette, never the tree's bank selector.
+        unsigned zone=((unsigned)(meter+18)*58255u)>>21;
+        int ink=tone9[zone];
+        // Never raise a below-grade plant above the road. Let BG2 cover
+        // the part below it instead of snapping the root to a passing wall.
+        if(rise<0 && foot-(height<112?height:112)>=horizon+4)return;
+        shoulderT1(type,x,r,height,flip,record,(side>0),rise<0?root11:0,ink);
+        return;
     }
-    else foot-=hillShift(r);
+    foot-=hillShift(r);
     // OBJ palette 14 is reserved for R70 parked vehicle cards.
     if(!seed && !tree && mag(x-120)>48 && height>8){
         const Shape *s=signShapes[type];
@@ -1538,6 +1605,77 @@ static int splitPlayer46(void){return state!=MENU && BATTLE;}
 #include "../common51/pose.h"
 #include "../qa68/matrices.h"
 #include "../qa70/commit.h"
+// The bumper decoder borrows this work buffer only in front view.
+// Cache the uncommitted decoration commands, never the affine matrix words.
+typedef struct{
+    unsigned n,start,queued,stretch,busy,fallback;
+    int tick,uses,pan;
+    int origin,delta,station,sky,fall;
+    signed char wide[12];
+    Obj records[128];
+} Sides18;
+_Static_assert(sizeof(Sides18)<=sizeof(canvasBack9),"view workspace");
+static __attribute__((noinline)) void roadside18(void){
+    static int valid18;
+    Sides18 *v=(Sides18*)canvasBack9;
+    int begin=items,at=LINE;
+    if(!frontView)v->pan=at;
+    int safe=vs29.active && !frontView && state==RUN && car.frames>1;
+    int col=visualX[horizon+7-VERGE_TOP];
+    if(safe && valid18 && car.frames==v->tick+1 && at>=119 && at<160 &&
+       begin+v->n<115 && v->uses<7){
+        int diff=begin-v->start;
+        int dx=clamp((col-v->origin+128)>>8,-44,44);
+        int step=dx-v->delta;
+        int drift=clamp((car.s-v->station+32)>>6,-256,256);
+        int sky=horizon-v->sky;
+        int down=sky-v->fall;
+        v->fall=sky;
+        v->delta=dx;
+        queued68=v->queued;
+        stretchCount70=v->stretch;
+        for(int i=0;i<queued68;i++){
+            TreeRequest68 *q=requests68+i;
+            q->slot+=diff;
+            int offset=((int)((q->b+64-v->delta-v->wide[i]+128)&511)-128)-(v->origin>>8);
+            int wide=clamp((offset*drift+448)>>9,-42,42);
+            q->a=(q->a&~255)|((q->a+down)&255);
+            q->b=(q->b&~511)|((q->b+step+wide-v->wide[i])&511);
+            v->wide[i]=wide;
+            q->stamp+=65536u;
+        }
+        for(int i=0;i<stretchCount70;i++)stretch70[i].slot+=diff;
+        forest9.busy=v->busy;
+        forest9.fallback=v->fallback;
+        for(int i=0;i<(int)v->n;i++){
+            Obj *c=&v->records[i],*o=&obj[begin+i];
+            int offset=((int)((c->b+16+128)&511)-128)-(v->origin>>8);
+            int expand=(offset*drift+512)>>10;
+            o->a=(c->a&~255)|((c->a+sky)&255);
+            o->b=(c->b&~511)|((c->b+dx+expand)&511);
+            o->c=c->c;
+        }
+        items+=v->n;
+        v->uses++;v->start=begin;v->tick=car.frames;
+        return;
+    }
+    scenery();
+    valid18=safe;
+    if(!safe)return;
+    v->origin=col;v->delta=0;
+    v->station=car.s;v->sky=horizon;v->fall=0;
+    for(int i=0;i<queued68;i++)v->wide[i]=0;
+    v->tick=car.frames;
+    v->uses=0;v->start=begin;v->n=items-begin;
+    v->queued=queued68;v->stretch=stretchCount70;
+    v->busy=forest9.busy;v->fallback=forest9.fallback;
+    for(int i=0;i<(int)v->n;i++){
+        Obj *c=&v->records[i],*o=&obj[begin+i];
+        *(u32*)c=*(u32*)o;
+        c->c=o->c;
+    }
+}
+
 static void render(void){
 #if !defined(DUSK_SIGN) && !defined(SUMMIT_TILES)
     for(int i=0;i<128;i++)obj[i].a=512;
@@ -1548,29 +1686,36 @@ static void render(void){
         project();
         angle=166+playerPose51(swing);
         wheel=car.lock;
-        // Let a queued nearby rival pose catch up before another player
-        // decode. A single refresh at most, with live wheels and lights.
-
+        // Only the steering inset may borrow one refresh on an identical
+        // view. Always commit this tick's yaw, spin and brake lights.
         int lightT2=2*night+(state==RUN && (autoBrake || (key&B)));
         int lockT2=wheel+32*lightT2;
         int offsetT2=(signed char)(oldLock-lockT2);
-        // Split two body decodes on a close pass or a returning actor.
-        // Only the immediate neighbour may be reused for one refresh.
+        // Keep the original load predictor as a wheel-only guard.
         static int previousW5;
         int recenterW5=!(key&(LEFT|RIGHT));
         int deferW5=vs29.active ? (mag(angle-oldAngle)<=1 && (angle!=oldAngle || offsetT2) &&
-            ((rainMode && night && copyCycles>=660 && angle==oldAngle && recenterW5) ||
-             (held46>=6 && angle!=oldAngle && copyCycles>=250) ||
+            (// Two successive large uploads leave less time for the RFU.
+             // Reuse one adjacent body for at most one refresh when both
+             // steering and lights are unchanged. Wheel spin stays live.
+             // Commit an endpoint immediately. The next refresh can
+             // then reuse it while the opponent crosses the screen.
+             (!offsetT2 && angle>166 && angle<218 &&
+              (copyCycles>=650 || (rainMode && night && copyCycles>=445))) ||
+             (rainMode && night && copyCycles>=480 && angle==oldAngle && recenterW5) ||
+             // Rain and spray share the last lines with the catch-up
+             // decode. Lend one adjacent player pose one tick sooner.
+             (held46>=(rainMode?4:6) && angle!=oldAngle && copyCycles>=250) ||
              (rival.pose<0 && held46>=3 && copyCycles>=360) ||
              (oldAngle==previousW5 && angle!=oldAngle &&
               ((copyCycles>=410 && (held46>=4 || (car.rack && recenterW5))) ||
                (copyCycles>=400 && rival.pose<0 && recenterW5))) ||
-             (angle==oldAngle && held46>=3 && recenterW5 && copyCycles>=360 && car.rack))) : held46>=2;
+             (angle==oldAngle && held46>=3 && recenterW5 && copyCycles>=430 && car.rack))) : held46>=2;
         previousW5=oldAngle;
-        if(BATTLE && !frontView && state==RUN && deferW5 &&
+        if(BATTLE && !frontView && state==RUN && (deferW5 || (vs29.active && night && mag(offsetT2)>=2)) && angle==oldAngle &&
            !yieldedT2 && oldAngle>=166 && oldAngle<=218 && mag(angle-oldAngle)<=2 &&
            mag(offsetT2)<=2 && shown==oldAngle*32+wheel+offsetT2+16384){
-            angle=oldAngle;wheel+=offsetT2;yieldedT2=1;
+            wheel+=offsetT2;yieldedT2=1;
         }else yieldedT2=0;
     }
 #ifdef ORIGINAL_CAMERA39
@@ -1591,6 +1736,7 @@ static void render(void){
 #ifdef DUSK_RIDGE
         rail();scenery();
 #else
+        int missing17=rival.pose<0;
         if(vs29.active)twinDraw29();else if(BATTLE)rivalDraw();
         // Finish the foreground metal before the tree pass. On crowded
         // lines the rasterizer may exhaust its OBJ budget before the
@@ -1598,17 +1744,22 @@ static void render(void){
         // A chase battle may need two fresh vehicle poses on the same
         // tick. Share the bounded panorama scheduler with link races.
         finishMap(vs29.active ? (rainMode && night ? 2 : 1) :
-                  (BATTLE && !frontView ? 3 : 0));
+                  (BATTLE && !frontView ? 3 : 0),vs29.active && !vs29.init,
+                  vs29.active && frontView && missing17 && rival.pose>=0);
         rail();
 #ifdef FAST_RAIL33
         if(!railCount)railEnd64();
 #endif
-        scenery();
+        // Give rain lower OAM indices than the trees behind BG2. A
+        // foreground drop submitted after a tree can expose its pixels
+        // through the asphalt where their OBJ rectangles overlap.
+        if(rainMode)rainDraw();
+        forest9.busy=0; forest9.active=0; forest9.fallback=0;
+        roadside18();
         if(ghost31Available())drawGhost31();
         if(sparkTicks1 || car.wall || (night && (key&B)) || autoBrake)feelDraw1();
         if(!ROAD_WET && !BATTLE && !vs29.active)leafDraw1();
-        if(rainMode)rainDraw();
-        else if(courseId<2 && !night)flockDraw();
+        if(!rainMode && courseId<2 && !night)flockDraw();
         if(courseId>=16)snowDraw();
 #endif
     }
@@ -1657,6 +1808,7 @@ static void loadArt(int menu){
             if(BATTLE||ghost31Available())dma(tinyFlock,VR(0x12800),sizeof(tinyFlock));
             else dma(flockTiles,VR(0x12800),180*32);
         }
+        forestLoad8();
         if(ghost31Available())ghostUpload31();
         steepLoad1();feelUpload1();
         shownBeam=-1;
@@ -1733,6 +1885,7 @@ static __attribute__((noinline)) void upload(void){
     if(state!=MENU && rainMode)rainUpload40();
     if(vs29.active)twinUpload29();else if(BATTLE)rivalUpload();
     else if(ghost31Available()&&!ghostHidden31)ghostShape32();
+    if(state!=MENU)postForest9();
     dma(obj,(void*)0x07000000,1024);
     if(stretchCount70)restore70();
     if(queued68)restoreTrees68();
@@ -1915,8 +2068,9 @@ void game(void){
         else if(state==COUNT && !reload && LINE<127 && packetsW5<SFXNW5)
             unpackW5((pcm8*)roadImage+4096);
         updateCycles=(u16)(TICK-begin);
-        if(vs29.active && !vs29.init && !beginStream30()){
-            closeMatch29();continue;
+        if(vs29.active && !vs29.init){
+            if(!beginStream30()){closeMatch29();continue;}
+            if(ready)capWall17();
         }
         u16 now=wait46(vs29.active && !reload ? (copyCycles>=690 ? 169 : 165) : 160);
 #ifdef TOUR_RED72

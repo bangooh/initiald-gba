@@ -9,7 +9,7 @@ static __attribute__((noinline)) void mastPart37(int cx,int cy,int tile,int twic
     Obj *o=obj+items++;
     o->a=((cy-hh)&255)|(pole?0x8000:plate?0:0x4000)|0x100|(twice<<9);
     o->b=((cx-hw)&511)|(plate?0:0x4000);
-    o->c=0x9400|tile;
+    o->c=0x9400|tile;protectTile10(tile);
 }
 static __attribute__((noinline)) void mast37(int type,int meter,int side,int r){
     if(r<768||items>104)return;

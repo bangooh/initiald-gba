@@ -1,4 +1,4 @@
-"""ARM7TDMI build for Initial D GBA v0.8.3. Every private include and binary is checked."""
+"""ARM7TDMI build for Initial D GBA v0.8.4. Every private include and binary is checked."""
 from pathlib import Path
 import csv
 import hashlib
@@ -13,8 +13,8 @@ HERE = Path(__file__).resolve().parent
 ENGINE = HERE / 'engine'
 BASE = 0x08000000
 SIZE = 32 << 20
-TARGET = 'InitialD-GBA-v0.8.3.gba'
-REFERENCE = 'bc4311a5fa6963350996e117a295559d86aed2fd9a4f17bcd70ba0634a94625e'
+TARGET = 'InitialD-GBA-v0.8.4.gba'
+REFERENCE = '3f46745d13f25153f41d8ce06df6a0344500cd484896b05c9f2f694773bdab25'
 ZIG_VERSION = '0.15.2'
 
 
@@ -196,7 +196,7 @@ def cartridge(elf):
     return rom, used
 
 
-def inspect(work, rom, used, compiler, rows):
+def inspect(work, rom, used, compiler, rows, actors8=None):
     elf = work/'build/tour.elf'
     listing = command(compiler['arm-none-eabi-nm'], '-n', elf)
     sym = {name: int(a, 16) for a, name in re.findall(r'^(\w{8}) \w (\w+)$', listing, re.M)}
@@ -210,6 +210,8 @@ def inspect(work, rom, used, compiler, rows):
     address, length = sections['.assets']
     require(address - BASE + length == used and not rom[used:].strip(b'\xff'), 'Bad asset range')
     from landscape.revision80 import LINKED
+    if actors8 is not None:
+        LINKED = dict(LINKED, world_actors=actors8)
     last = address - BASE
     for item in rows:
         pos = sym[item['symbol']] - BASE
@@ -241,13 +243,24 @@ def link(data, destination, native=None):
         from pack83 import align_shrub4, pack, packspace
         stage(data, work)
         align_shrub4(work)
+        from landscape import terrain84, trees84, woods8
         render_rivals(native, work)
+        woods8.apply(work)
+        art = trees84.apply(work, data)
         rows = packspace(work, pack(work))
+        actor, = (r for r in rows if r['symbol'] == 'world_actors')
+        require(int(actor['offset']) == 0 and int(actor['size']) == art['old'],
+                'Unexpected actor bank layout')
+        actor.update(size=str(art['new']), sha256=art['sha256'])
+        bank, = (r for r in rows if r['symbol'] == 'banks')
+        require(bank['path'] == 'wall61/banks.dat' and int(bank['offset']) == 0
+                and int(bank['size']) == 249284, 'Unexpected terrain bank layout')
+        bank['sha256'] = terrain84.install(work, native)
         (work/'build/link.s').write_text(assemble(rows))
         compile_arm(work, compiler)
         elf = work/'build/tour.elf'
         image, used = cartridge(elf.read_bytes())
-        info = inspect(work, image, used, compiler, rows)
+        info = inspect(work, image, used, compiler, rows, actors8=art['sha256'])
         require(info['reference_match'], 'ROM checksum mismatch: ' + info['rom_sha256'])
         output = work/'release'
         output.mkdir()

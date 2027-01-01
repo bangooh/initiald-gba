@@ -7,7 +7,7 @@
     .balign 16
     .global embedded_package
 embedded_package:
-    .incbin "build/InitialD-083.idpkg"
+    .incbin "build/InitialD-084.idpkg"
 end_package:
     .balign 4
     .global embedded_package_size

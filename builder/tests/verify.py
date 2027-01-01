@@ -10,19 +10,22 @@ os.chdir(here)
 def sha(b):
     return hashlib.sha256(b).hexdigest()
 expected = rom.read_bytes()
-assert len(expected) == 33554432 and sha(expected) == 'bc4311a5fa6963350996e117a295559d86aed2fd9a4f17bcd70ba0634a94625e'
+assert len(expected) == 33554432 and sha(expected) == '3f46745d13f25153f41d8ce06df6a0344500cd484896b05c9f2f694773bdab25'
 before = sha(gd.read_bytes())
 assert before == '9be8db03c0f75415373937545786ac6f6b9d12627f0f0584ff9f2f5cd414cf8e'
-exe = Path('dist/Windows/InitialDRomBuilder-0.8.3.exe').read_bytes()
+exe = Path('dist/Windows/InitialDRomBuilder-0.8.4.exe').read_bytes()
 app = Path('dist/macOS/Initial D GBA ROM Builder.app/Contents')
-package = (app/'Resources/InitialD-083.idpkg').read_bytes()
-assert len(package) == 33554500 and package == Path('build/InitialD-083.idpkg').read_bytes()
+package = (app/'Resources/InitialD-084.idpkg').read_bytes()
+assert len(package) == 33554500 and package == Path('build/InitialD-084.idpkg').read_bytes()
 assert exe.count(package)==1 and Path('build/driver').read_bytes().count(package)==1
 assert expected not in exe and expected not in package
 report = dict(verification='Linux host integration tests on the shared C and Zig code',gd_sha256=before,
               rom_sha256=sha(expected),package_sha256=sha(package),windows_sha256=sha(exe),
               macos_binary_sha256=sha((app/'MacOS/builder').read_bytes()),native_windows_ui=False,
               native_mac_ui=False,tests=[])
+version = subprocess.check_output(['build/MacOS/builder', '--version'], text=True, timeout=10)
+assert version.splitlines() == ['Initial D GBA ROM Builder 0.8.4', 'ROM v0.8.4']
+report['tests'].append({'name': 'app-version', 'return_code': 0})
 with tempfile.TemporaryDirectory(prefix="이니셜 D ' test ") as temp:
     base=Path(temp)
     localgd=base/"원본 ' GD.chd"
@@ -57,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix="이니셜 D ' test ") as temp:
     (base/'MacOS').mkdir()
     (base/'Resources').mkdir()
     shutil.copy2('build/MacOS/builder',base/'MacOS/builder')
-    shutil.copy2(src,base/'Resources/InitialD-083.idpkg')
+    shutil.copy2(src,base/'Resources/InitialD-084.idpkg')
     test('app-resource-lookup',cli=True)
     test('same-name',9,existing=True)
     test('wrong-extension',10,ext='.sav')
@@ -72,6 +75,8 @@ with tempfile.TemporaryDirectory(prefix="이니셜 D ' test ") as temp:
     test('short-data',2,pack=bad)
     bad.write_bytes(package+b'x')
     test('extra-data',2,pack=bad)
+    bad.write_bytes(b'IDGT083' + package[7:])
+    test('previous-package-version',2,pack=bad)
     bad.write_bytes(package)
     for name,i,code in [('magic',0,2),('salt',10,5),('nonce',44,5),('body',144999,5),('tag',len(package)-1,5)]:
         with bad.open('r+b') as f:
@@ -91,7 +96,7 @@ with tempfile.TemporaryDirectory(prefix="이니셜 D ' test ") as temp:
     codes=sorted(c.returncode for c in children)
     assert codes==[0,9] and dest.read_bytes()==expected and not list(base.glob('*.partial.*'))
     report['tests'].append({'name':'concurrent-save','return_codes':codes})
-assert sha(gd.read_bytes())==before
+assert sha(gd.read_bytes())==before and rom.read_bytes()==expected
 report['passed']=len(report['tests'])
 Path('build/results.json').write_text(json.dumps(report,indent=2)+'\n')
 print('Passed',report['passed'])

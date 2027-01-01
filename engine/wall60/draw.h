@@ -2,6 +2,8 @@
 // Priority 3 allows BG2 to cover the shaft at its contact with the shoulder.
 #include "posts.h"
 static __attribute__((noinline)) void drawPosts60(void){
+    // Reserve the static strips and the tip tiles for the post renderer.
+    forest9.busy|=protect10[765&511]|protect10[769&511]|protect10[775&511]|protect10[776&511]|protect10[918&511]|protect10[922&511]|protect10[925&511]|protect10[928&511];
     const Post60 *list=courseId==12?posts12:posts13;
     int lo=0,hi=(int)((courseId==12?sizeof(posts12):sizeof(posts13))/sizeof(*posts12))-1;
     int stop=car.s+(64<<12);
@@ -27,7 +29,7 @@ static __attribute__((noinline)) void drawPosts60(void){
         int sy=frontView?sx:((sx*228+128)>>8);
         int roof=horizon+1+((d+128-((p->top*sy)>>6))>>8)-hillShift(d);
         int u=clamp(x+(pan&7),0,247);
-        const u8 *map=seam58+frontView*(65*128);
+        const u8 *map=edge8[frontView];
         int base=edge58(map,support,u)+1;
         if(base>horizon+4)base=horizon+4;
         base+=hillDrop;

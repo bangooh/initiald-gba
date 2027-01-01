@@ -37,7 +37,6 @@ static __attribute__((noinline)) void rivalDraw39(int id,int heading){
     // The near plane may exclude this entire actor. Never interpolate
     // the invisible sentinel with the first piece of visible geometry.
     if(point41(row,p.first,0)==-8000 && point41(row,p.first,1)==-7840)return;
-    int f=q&4095;
     Ground44 center=section44(d,rival.x,front*2);
     if(front){
         // No obsolete R69 extent calculation. Keep the same visibility sentinel.
@@ -61,7 +60,6 @@ static __attribute__((noinline)) void rivalDraw39(int id,int heading){
         return;
     }
     int k=clamp(lateral44(center,d,heading,front),-65536,65536);
-    int dx=clamp(k,-29491,29491); // 7 columns, 1.2 m spacing
     // The road widens laterally by 9/8 in chase. Keep the original
     // vehicle width while anchoring it to the real lane.
     int scale=front?center.s:(center.s*8+4)/9;
@@ -72,20 +70,7 @@ static __attribute__((noinline)) void rivalDraw39(int id,int heading){
     cameraSample44[4]=tangent;cameraSample44[5]=k;
     cameraSample44[6]=center.s;cameraSample44[7]=bias;
     cameraSample44[8]=-999;cameraSample44[12]=center.y;
-    int lateral=(mag(dx)*3413+2048)>>12;
-    int cell=clamp(lateral>>12,0,5);
-    int t=lateral-cell*4096;
-    int x0=edge39(p,2*cell,f,t),x1=edge39(p,2*cell+1,f,t);
-    if(dx>0){int tmp=x0;x0=-x1;x1=-tmp;}
-    int axis=((center.x+8)>>4)-((dx*scale+32768)>>16);
-    int left=x0+axis,right=x1+axis;
-    // Both local AI and link cars use the native 1:1 perspective scale.
-    int top=sample39(p,14,f),bottom=sample39(p,15,f);
-    if(((top+16*(horizon+bias))>=164*16)||bottom+16*(horizon+bias)<=0)return;
-    int extent=bottom-top;
-    // Station indices 0..30 belong to the story drivers, 31..65 to
-    // the 35 garage models. Quick and link AE86 both use station bank 31.
     int pivot=front?0:clamp((scale*73+128)>>8,0,7*256);
-    drawShared46(k,heading,right-left,extent,tangent,front,id,pivot);
+    drawShared46(k,heading,0,0,tangent,front,id,pivot);
 }
 #endif

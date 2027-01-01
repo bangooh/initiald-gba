@@ -53,14 +53,21 @@ class DriverPlateTests(unittest.TestCase):
 #include <string.h>
 typedef unsigned char u8;
 typedef unsigned short u16;
-static const u8 platePos[1][53][2] = {
+static u8 platePos[1][53][2] = {
     { [0]={12,38}, [26]={64,42}, [52]={115,46} }
 };
 static const signed char plateTilt[53][11];
-static u8 car[64][128];
+// Mirror the four OBJ blocks in ride42/ride.h. A display-order
+// framebuffer cannot exercise the plate code's tile-edge strides.
+static u8 car[8192];
 static u8 *row42(unsigned col, unsigned y) {
     assert(col < 16 && y < 64);
-    return car[y] + 8*col;
+    unsigned sprite = 2*(y/32) + col/8;
+    unsigned tile = (y/8 % 4)*8 + col%8;
+    return car + 2048*sprite + 64*tile + 8*(y%8);
+}
+static u8 pixel(unsigned x, unsigned y) {
+    return row42(x/8, y)[x%8];
 }
 #include "engine/player32/driver_plate.h"
 int main(void){
@@ -71,18 +78,32 @@ int main(void){
     setDriverPlate("BANGO",font);
     drawDriverPlate(0,26);
     const u8 row[] = {3,3,7,7,7,3,7,7,3,7,3};
-    assert(!memcmp(car[40]+59,row,sizeof row));
+    for(unsigned i=0;i<sizeof row;i++)assert(pixel(59+i,40)==row[i]);
+    // Compare to the independent tiled row lookup, including the seam
+    // between the upper and lower sprite pairs at y=32.
+    for(int top=0;top<=59;top++){
+        memset(car,0,sizeof car);
+        platePos[0][26][1]=top+2;
+        drawDriverPlate(0,26);
+        for(int y=0;y<64;y++)for(int x=0;x<128;x++){
+            int expected=x>=59&&x<70&&y>=top&&y<top+5 ?
+                driverInk[0][x-59][y-top]:0;
+            assert(pixel(x,y)==expected);
+        }
+    }
+    platePos[0][26][1]=42;
+    memset(car,0,sizeof car);
     for(int pose=0;pose<=52;pose+=52){
         int x=platePos[0][pose][0], y=platePos[0][pose][1];
         drawDriverPlate(0,pose);
         for(int j=y-2;j<=y+2;j++){
-            assert(!car[j][x-5] && !car[j][x+4]);
-            assert(car[j][x-2]==7 && car[j][x+1]==7);
+            assert(!pixel(x-5,j) && !pixel(x+4,j));
+            assert(pixel(x-2,j)==7 && pixel(x+1,j)==7);
         }
     }
     setDriverPlate("A",font);
     drawDriverPlate(0,26);
-    for(int i=59;i<=69;i++)assert(car[40][i]==(i==64?3:7));
+    for(int i=59;i<=69;i++)assert(pixel(i,40)==(i==64?3:7));
     const char *symbols="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-. ";
     for(const char *a=symbols;*a;a++)
         for(const char *b=a+1;*b;b++)

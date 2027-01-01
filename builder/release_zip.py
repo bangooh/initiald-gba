@@ -13,11 +13,11 @@ if not __debug__:
 root = Path(__file__).resolve().parent
 dist = root / "dist"
 build = root / "build"
-outfile = dist / "InitialD-GBA-ROM-Builder-0.8.3.zip"
-windows = "Windows/InitialDRomBuilder-0.8.3.exe"
+outfile = dist / "InitialD-GBA-ROM-Builder-0.8.4.zip"
+windows = "Windows/InitialDRomBuilder-0.8.4.exe"
 app = "macOS/Initial D GBA ROM Builder.app/Contents/"
 mac = app + "MacOS/builder"
-payload = app + "Resources/InitialD-083.idpkg"
+payload = app + "Resources/InitialD-084.idpkg"
 contents = [windows, mac, payload] + [app + n for n in (
     "Info.plist", "PkgInfo", "Resources/Builder.applescript", "_CodeSignature/CodeResources")]
 members = {name: dist / name for name in contents}
@@ -27,8 +27,9 @@ def digest(buf):
     return hashlib.sha256(buf).hexdigest()
 
 results = json.loads((build / "results.json").read_text())
-assert results["passed"] == len(results["tests"]) >= 26
-assert results["rom_sha256"] == "bc4311a5fa6963350996e117a295559d86aed2fd9a4f17bcd70ba0634a94625e"
+assert results["passed"] == len(results["tests"]) >= 28
+assert {"app-version", "previous-package-version", "concurrent-save"} <= {case["name"] for case in results["tests"]}
+assert results["rom_sha256"] == "3f46745d13f25153f41d8ce06df6a0344500cd484896b05c9f2f694773bdab25"
 assert results["gd_sha256"] == "9be8db03c0f75415373937545786ac6f6b9d12627f0f0584ff9f2f5cd414cf8e"
 for platform_name in ("win", "mac"):
     check = subprocess.check_output([sys.executable, "-B", f"tests/{platform_name}_check.py"], cwd=root)
@@ -39,12 +40,14 @@ for name, path in members.items():
     assert path.is_file() and not path.is_symlink()
     data = path.read_bytes()
     expected[name] = digest(data)
+    if name in (windows, mac):
+        assert bytes(root) not in data, "Local build path found in executable"
     if name.endswith(".txt") and name.startswith("README"):
-        assert all(s.encode() in data for s in ("0.8.3", results["rom_sha256"], results["gd_sha256"]))
+        assert all(s.encode() in data for s in ("0.8.4", results["rom_sha256"], results["gd_sha256"]))
     if name == payload:
-        assert len(data) == 33554500 and data.startswith(b"IDGT083\x01")
+        assert len(data) == 33554500 and data.startswith(b"IDGT084\x01")
     else:
-        for unwanted in ("Initial D GBA Tour", "InitialD-GBA-Tour", "INITIAL D GBA TOUR", "0.8.1", "0.8.2"):
+        for unwanted in ("Initial D GBA Tour", "InitialD-GBA-Tour", "INITIAL D GBA TOUR", "0.8.1", "0.8.2", "0.8.3"):
             if name == windows:
                 assert unwanted.encode("utf-16-le") not in data
             else:

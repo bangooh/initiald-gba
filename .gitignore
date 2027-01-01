@@ -6,6 +6,7 @@ __pycache__/
 *.idpkg
 *.npz
 *.npy
+table20.h
 asset9.h
 lowdata.h
 lowmap.h

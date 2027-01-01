@@ -23,7 +23,7 @@ static HANDLE worker;
 static LONG cancel_requested;
 static int close_when_done;
 static int output_used;
-static const wchar_t title[]=L"Initial D GBA ROM Builder 0.8.3";
+static const wchar_t title[]=L"Initial D GBA ROM Builder 0.8.4";
 static int dpi=96;
 static HINSTANCE instance;
 static HFONT body_font,heading_font,small_font;
@@ -54,7 +54,7 @@ static void select_file(int saving) {
     d.nMaxFile=sizeof(choice)/sizeof(choice[0]);
     d.Flags=OFN_EXPLORER|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_HIDEREADONLY;
     if (saving) {
-        wcscpy(choice,output_path[0]?output_path:L"InitialD-GBA-v0.8.3.gba");
+        wcscpy(choice,output_path[0]?output_path:L"InitialD-GBA-v0.8.4.gba");
         d.lpstrFilter=L"Game Boy Advance ROM (*.gba)\0*.gba\0";
         d.lpstrDefExt=L"gba";
         d.lpstrTitle=L"Choose a new .gba filename";
@@ -151,7 +151,7 @@ static LRESULT CALLBACK proc(HWND h,UINT message,WPARAM w,LPARAM l) {
                 L"모든 작업은 오프라인에서 진행되며 기존 파일은 변경하지 않습니다.\r\n\r\n"
                 L"Back up your saves and set the cartridge save type to Flash 128 KiB.\r\n"
                 L"저장 파일을 백업하고 카트리지 저장 방식을 Flash 128 KiB로 지정하세요.",
-                L"Help / 사용법 · Initial D GBA 0.8.3",MB_OK|MB_ICONINFORMATION);
+                L"Help / 사용법 · Initial D GBA 0.8.4",MB_OK|MB_ICONINFORMATION);
             break;
         }
         return 0;
@@ -209,7 +209,7 @@ int WINAPI wWinMain(HINSTANCE current,HINSTANCE previous,LPWSTR command,int show
     small_font=CreateFontW(-scale(12),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
     WNDCLASSW wc={0}; wc.lpfnWndProc=proc; wc.hInstance=instance;
-    wc.lpszClassName=L"InitialDGbaBuilder083"; wc.hCursor=LoadCursorW(NULL,IDC_ARROW);
+    wc.lpszClassName=L"InitialDGbaBuilder084"; wc.hCursor=LoadCursorW(NULL,IDC_ARROW);
     wc.hbrBackground=background; if (!RegisterClassW(&wc)) return 1;
     DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
     RECT rect={0,0,scale(740),scale(595)}; AdjustWindowRect(&rect,style,FALSE);
@@ -217,7 +217,7 @@ int WINAPI wWinMain(HINSTANCE current,HINSTANCE previous,LPWSTR command,int show
         CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,NULL,NULL,instance,NULL);
     if (!window) return 1;
     control(L"STATIC",L"INITIAL D GBA ROM BUILDER",0,28,22,680,36,0,heading_font);
-    control(L"STATIC",L"v 0.8.3     |     Bumper view     |     Windows x64     |     Offline",0,30,62,680,22,0,body_font);
+    control(L"STATIC",L"v 0.8.4     |     Chase view and terrain     |     Windows x64     |     Offline",0,30,62,680,22,0,body_font);
     control(L"STATIC",L"Choose your original gds-0033.chd (236,940,011 bytes).\r\n"
         L"The builder checks the entire image before restoring the included encrypted ROM.",0,30,99,680,48,0,body_font);
     control(L"STATIC",L"1   ORIGINAL GD IMAGE",0,30,163,660,20,0,small_font);

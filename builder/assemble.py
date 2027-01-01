@@ -26,7 +26,7 @@ rules2 = {**rules, '^.*': True,
 (out/'Resources').mkdir(exist_ok=True)
 (out/'PkgInfo').write_bytes(b'APPL????')
 files, files2 = {}, {}
-for p in [Path('build/InitialD-083.idpkg'),Path('resources/Builder.applescript')]:
+for p in [Path('build/InitialD-084.idpkg'),Path('resources/Builder.applescript')]:
     name = 'Resources/' + p.name
     shutil.copyfile(p,out/name)
     content = p.read_bytes()

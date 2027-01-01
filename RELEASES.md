@@ -1,3 +1,46 @@
+# Initial D GBA v0.8.4
+
+[한국어](#v084-한국어) · [Build guide](BUILDING.md) · [빌드 안내](BUILDING.ko.md)
+
+## v0.8.4 English
+
+Watch the car in the next lane as you turn into a hairpin. In chase view, all 35 rivals now change size with the camera angle, their heading, distance and position across the road.
+
+- Reused the 53 views per car from 0.8.3 and generated new projection tables from the 3D models. A camera swing no longer reverses the apparent width change in the Myogi side-by-side test.
+- Fixed body colors flashing during tree palette updates and small gaps at the outside edge of the BNR34 and ER34.
+- Updated road elevation and shoulder alignment. Reworked close-up trees, shrubs and the transition to distant foliage.
+- Separated retaining walls from slopes and sampled fence posts from the course meshes. Joined sloped panels and extended the near edge of the fence as the camera turns.
+
+Use v0.8.4 on both systems for Link Battle. Back up your save and start the new version from power-on.
+
+## v0.8.4 한국어
+
+헤어핀에서 옆 차를 보며 방향을 바꿔 보세요. 리어뷰에서 상대차 35종의 방향과 거리, 차선 안의 위치, 카메라 회전에 따라 차폭과 높이가 함께 달라집니다.
+
+- 0.8.3의 차종별 53각도 원화를 유지하고 원본 3D 모델로 투영표를 다시 만들었습니다. 묘기에서 카메라를 돌릴 때 상대차 폭이 실제 투시와 반대로 변하던 현상을 수정했습니다.
+- 나무 색상이 갱신될 때 상대차 지붕과 후면이 깜빡이던 현상과 BNR34·ER34 차체 가장자리의 틈을 수정했습니다.
+- 고저가 있는 도로와 갓길의 접지를 조정하고 근거리 나무와 관목의 세부 표현과 거리별 명암 전환을 개선했습니다.
+- 옹벽과 비탈을 구분하고 원본 코스의 철망 기둥 위치를 반영했습니다. 경사에 맞춰 철망 조각을 이어 붙이고 조향 중 가까운 쪽이 끊기던 현상을 줄였습니다.
+
+대전할 때는 두 기기 모두 v0.8.4를 사용하세요. 기존 세이브를 백업하고 새 버전은 전원을 켜는 단계부터 시작하세요.
+
+## v0.8.4 verification
+
+- mGBA 0.10.5 simulated wireless, 62 course and weather configurations across three elevation settings. All 186 start, view-switch and cancel tests passed. No missed ticks across 209,436 device ticks and no repeated frames in 140,988 consecutive moving-screen pairs.
+- These tests end at tick 560. In a separate Akagi ER34 solo Quick Battle, the timing counter flagged 29 late updates over 2,300 frames. A rival near the bottom of the screen can briefly retain an earlier angle. Physical GBA and adapter testing remains open.
+- 모의 무선 대전 186조건에서 출발, 시점 전환, 560틱 취소와 종료를 확인했습니다. 대전 중 누락과 동일 화면 반복은 없었습니다. 별도 아카기 ER34 단독 퀵 배틀에서는 2,300프레임 중 지연 카운터가 29회 증가했습니다. 화면 하단에서 상대차 각도 전환이 잠시 늦어질 수 있습니다. 실기와 실제 어댑터는 미검증입니다.
+- The shared builder passed 28 Linux integration checks. The Windows x64 and universal macOS packages passed static checks. Native GUI launches were not tested.
+
+`InitialD-GBA-v0.8.4.gba` · 32 MiB · SHA-256
+
+```text
+3f46745d13f25153f41d8ce06df6a0344500cd484896b05c9f2f694773bdab25
+```
+
+Source and build tools only. Supply your own game data. / 소스와 빌드 도구만 공개합니다. 원본 게임 자료는 직접 준비하세요.
+
+---
+
 # Initial D GBA v0.8.3
 
 [한국어](#v083-한국어) · [Link Battle controls](README.md#link-battle) · [링크 배틀 조작법](README.ko.md#링크-배틀) · [Build guide](BUILDING.md) · [빌드 안내](BUILDING.ko.md)

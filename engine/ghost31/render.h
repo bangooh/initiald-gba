@@ -28,7 +28,9 @@ static GroundPoint31 groundPoint31(int gap,int lateral){
     int view=frontView?2:0;
     gap=clamp(gap,-3*4096,79*4096);
     int idx=(gap>>10)+12,a=depth[idx][view],b=depth[idx+1][view];
-    int y=(horizon+1)*256+a+(((b-a)*(gap&1023))>>10);
+    // Keep the stock flat ghost in OFF. For terrain, match section44
+    // before converting the contact to the zero-based hill lookup below.
+    int y=(horizon+(hillMode1(hills34)==HILLS_OFF1))*256+a+(((b-a)*(gap&1023))>>10);
     int row=clamp(y>>8,horizon+4,158),f=clamp(y-row*256,0,256);
     row-=VERGE_TOP;
     int u=visualX[row]+(((visualX[row+1]-visualX[row])*f)>>8);

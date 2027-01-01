@@ -179,6 +179,8 @@ def main(native, work, scratch):
         records = list(pool.map(draw, [(i, scratch) for i in range(35)]))
     metadata, frames, points, bounds = zip(*records)
     g.load_dimensions(native)
+    import joint84
+    joint84.write(metadata, g.RIDE39, scratch)
     geometry.bake(metadata, g.RIDE39, work, scratch)
     rear.pack(work, scratch)
     bumper.anchors(np.asarray(points), np.asarray(bounds), scratch)

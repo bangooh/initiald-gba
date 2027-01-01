@@ -85,17 +85,25 @@ static FAST void scrollSky33(unsigned n){
     skyLines33[bank]=n;
 }
 static int lastBody;
-static FAST void headlamps(int cam,int lateral){
-    u32 *bg=lighting[bank];
-    u16 *win=beamWindow[bank];
+static __attribute__((noinline)) void aim11(void){
     int body=car.body;
     // Render the previous light direction. The next frame gets the current
     // actor orientation. The front rack alone cannot swivel the headlights.
     if(state!=RUN || !car.frames)lastBody=body;
     int dir=clamp((lastBody+128)>>8,-64,64)+64;
     lastBody=body;
+    static int queued11;
+    if(!frontView && (unsigned)shownBeam<129 && queued11<2 && shownBeam!=dir &&
+       mag(shownBeam-dir)<=4 && LINE>86){
+        dir=shownBeam;++queued11;
+    }else queued11=0;
     beamPage=dir+129*frontView;
 
+}
+static FAST void headlamps(int cam,int lateral){
+    u32 *bg=lighting[bank];
+    u16 *win=beamWindow[bank];
+    aim11();
     int skyline=horizon+1+hillTop;
     lampLine=0;
     scrollSky33(skyline);

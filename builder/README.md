@@ -1,4 +1,4 @@
-# Initial D GBA desktop builder 0.8.3
+# Initial D GBA desktop builder 0.8.4
 
 This offline utility follows the workflow of Bangoo’s Diablo GBA ROM Builder. To use a packaged build, see [English](README-EN.txt) or [한국어](README-KO.txt). The source tree contains no GD image, encrypted package or ROM. To build the game itself, follow the [source build guide](../BUILDING.md).
 
@@ -11,12 +11,12 @@ Use a fresh directory on Linux with Zig 0.15.2, a C compiler, GNU binutils, Pyth
 ```sh
 export ZIG="$(command -v zig)"
 mkdir -p build dist/Windows
-python3 -B package_data.py /private/gds-0033.chd /private/InitialD-GBA-v0.8.3.gba build/InitialD-083.idpkg
+python3 -B package_data.py /private/gds-0033.chd /private/InitialD-GBA-v0.8.4.gba build/InitialD-084.idpkg
 sh compile.sh host
 sh compile.sh windows
 sh compile.sh macos
-cp build/InitialDRomBuilder-0.8.3.exe dist/Windows/
-python3 -B tests/verify.py /private/gds-0033.chd /private/InitialD-GBA-v0.8.3.gba
+cp build/InitialDRomBuilder-0.8.4.exe dist/Windows/
+python3 -B tests/verify.py /private/gds-0033.chd /private/InitialD-GBA-v0.8.4.gba
 python3 -B release_zip.py
 ```
 
@@ -26,4 +26,4 @@ Fresh packaging creates a random salt and nonce. Compare the recovered ROM with 
 
 The Windows build uses read-only data in the EXE. The macOS UI uses the bundled AppleScript for native file selection and messages. The launcher passes arguments directly. After a successful build, you can reveal the new file in Finder. The builder never runs the ROM.
 
-The checks in tests/ cover the Linux test drivers, the two types of bundled resources, and static inspection. These results do not certify security, signing by an identified publisher, notarization, or a native Windows or macOS launch.
+The tests in tests/ exercise both bundled resources through the Linux drivers. They check the launcher version, reject a package header from the previous release, verify both input files are unchanged, and inspect the Windows and macOS version metadata. These results do not certify security, signing by an identified publisher, notarization, or a native Windows or macOS launch.

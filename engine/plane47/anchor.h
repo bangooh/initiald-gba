@@ -1,7 +1,7 @@
 #ifndef TOUR_ANCHOR47
 #define TOUR_ANCHOR47
 #include "pivots.h"
-typedef struct {int x,y,frontY,rearY,rearRow;} Pos47;
+typedef struct {int x,y,frontY,rearY,rearRow,frontRow;} Pos47;
 // GROUND081: common translation from the two projected contacts, Q8 px.
 // No change to affine scale, camera pivot, fixed-point tilt or suspension.
 static inline int settle81(int base,int f,int r,int rearRow,int depth){
@@ -32,7 +32,7 @@ static inline int incline47(int x,int line,int nearSide,int hinge,int hand){
     return line*x+(v>0?(nearSide-line)*(x-hinge):0);
 }
 static __attribute__((noinline)) Pos47 anchor47(int model,int q,int k,int yaw,
-                int view,int zoom,int line,int side,int edge,int core,int level){
+                int view,int zoomX,int zoom,int line,int side,int edge,int core,int level){
     int t=clamp(mag(k)>>4,0,256);
     int hand=q<0?-1:1;
     // Move the anchor smoothly through the midpoint for a head-on view.
@@ -50,7 +50,7 @@ static __attribute__((noinline)) Pos47 anchor47(int model,int q,int k,int yaw,
                                  rival.x+across+shift,2*view);
         int u=1024+hand*(p[i].u+((p[i].du*t+128)>>8));
         int v=p[i].v+((p[i].dv*t+128)>>8);
-        int ax=((u-core*16)*zoom+8)>>4;
+        int ax=((u-core*16)*zoomX+8)>>4;
         int ay=((v-level*16)*zoom+8)>>4;
         int x=foot.x-ax;
         int y=foot.y-ay;
@@ -70,6 +70,7 @@ static __attribute__((noinline)) Pos47 anchor47(int model,int q,int k,int yaw,
             result.y+=rnd(clamp(y-result.y,-bound,bound),1);
         }
     }
+    result.frontRow=firstFootY;
     return result;
 }
 #endif

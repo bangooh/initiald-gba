@@ -9,6 +9,7 @@ static inline int bearingAngle51(int x,int z){
     int v=a<=z?bearing51[ratioW5(a*512+z/2,z)]:23040-bearing51[ratioW5(z*512+a/2,a)];
     return x<0?-v:v;
 }
+#include "joint20.h"
 static int bearing7;
 static __attribute__((noinline)) int chooseView51(int k,int heading,int ray,int front,int id,int *depth){
     (void)k;int distance=*depth;
@@ -19,25 +20,20 @@ static __attribute__((noinline)) int chooseView51(int k,int heading,int ray,int 
     int dx=rival.x-car.x;
     int fade=clamp((distance-7*4096)>>7,0,256);
     int lateral=0;
-    if(!front && fade<256){
+    if(!front){
         // Centre-to-centre displacement in the local tangent frame. Rotate
         // the short road chord at its midpoint before projection.
         int s=sine12(roadYaw/2-cam),c=sine12(23040-roadYaw/2+cam);
         int x=rnd((long long)dx*sine12(23040-cam)+(long long)distance*s,15);
         int z=rnd((long long)dx*sine12(cam)+(long long)distance*c,15);
-        *depth=z+rnd((distance-z)*fade,8);
-        lateral=bearingAngle51(x,clamp(18842+z,4096,96*4096));
+        // Rotate the origin by camera yaw, then rotate the entire mesh
+        // by body yaw relative to the camera, including the road bend.
+        int Z=clamp(18842+z,16384,96*4096);
+        lateral=bearingAngle51(x,Z);
+        *depth=joint20(rivalModel54(),yaw,clamp(lateral,-60*256,60*256),Z);
     }
-    // D*tan(theta) represents the longitudinal ray. The road's chase
-    // lens scales transversal offsets by 9/8; undo that on the ray.
-    // Let the camera contribute to angle selection, never to a shear.
-    // R80: project the car's *heading* into the available yaw range
-    // first, then subtract the bearing of its centre in the same 3D
-    // camera. A saturated chord alone can show the wrong flank for
-    // the entire duration of a pass across the screen.
     if(front)lateral=bearingAngle51(cameraSample44[3]-120*256,34539);
-    int relative=front?cameraSample44[5]-lateral:
-                       clamp(yaw,-26*360,26*360)-lateral;
+    int relative=front?cameraSample44[5]-lateral:wrap20(yaw-lateral);
     if(fade&&!front){
         int far=bearingAngle51(ray,front?2159:1806);
         relative+=rnd((far-relative)*fade,8);

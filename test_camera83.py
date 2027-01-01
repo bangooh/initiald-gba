@@ -1,4 +1,4 @@
-"""Small v0.8.3 regression tests without any game data."""
+"""Small v0.8.4 regression tests without any game data."""
 import hashlib
 from pathlib import Path
 import tempfile
@@ -21,7 +21,8 @@ class CameraBuildTests(unittest.TestCase):
     def test_no_precomputed_vehicle_assets(self):
         for name in view83.EXPECTED:
             self.assertFalse((rom.ENGINE / "share46" / name).exists())
-        self.assertEqual(len(view83.EXPECTED), 5)
+        self.assertEqual(len(view83.EXPECTED), 6)
+        self.assertFalse((rom.ENGINE / "common51/table20.h").exists())
 
     def test_vehicle_set_is_checked_before_copy(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -44,11 +45,11 @@ class CameraBuildTests(unittest.TestCase):
                     view83.generate(stage, stage)
                     with self.assertRaises(FileExistsError):
                         view83.generate(stage, stage)
-                self.assertEqual(set(expected), {p.name for p in outputs.iterdir()})
+                self.assertEqual(set(expected), {p.name for p in stage.rglob("*.h")})
 
     def test_rom_builder_identity(self):
         config = (rom.HERE / "builder/src/config.h").read_text()
-        self.assertIn('#define ROM_VERSION "v0.8.3"', config)
+        self.assertIn('#define ROM_VERSION "v0.8.4"', config)
         self.assertIn(rom.REFERENCE, config)
-        self.assertEqual(rom.TARGET, "InitialD-GBA-v0.8.3.gba")
+        self.assertEqual(rom.TARGET, "InitialD-GBA-v0.8.4.gba")
 

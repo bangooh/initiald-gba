@@ -9,19 +9,22 @@ plist = plistlib.loads(info)
 resources = (root/'_CodeSignature/CodeResources').read_bytes()
 res = plistlib.loads(resources)
 names={str(f.relative_to(root)) for f in (root/'Resources').rglob('*') if f.is_file()}
-assert names == {'Resources/Builder.applescript','Resources/InitialD-083.idpkg'}
+assert names == {'Resources/Builder.applescript','Resources/InitialD-084.idpkg'}
 assert set(res['files2'])==names==set(res['files'])
 for name in names:
     content=(root/name).read_bytes()
     assert res['files2'][name]['hash2']==hashlib.sha256(content).digest()
     assert res['files2'][name]['hash']==res['files'][name]==hashlib.sha1(content).digest()
 assert (root/'Resources/Builder.applescript').read_bytes()==Path('resources/Builder.applescript').read_bytes()
+script = (root/'Resources/Builder.applescript').read_text()
+assert 'ROM Builder 0.8.4' in script and 'InitialD-GBA-v0.8.4.gba' in script
 assert info==Path('resources/Info.plist').read_bytes()
 binary = root/'MacOS'/plist['CFBundleExecutable']
 raw = binary.read_bytes()
 assert binary.stat().st_mode & 0o111
-assert plist['CFBundleShortVersionString']=='0.8.3' and plist['CFBundleVersion']=='83' and plist['LSMinimumSystemVersion']=='12.0'
-rom=json.loads(Path('build/results.json').read_text())['rom_sha256']
+assert plist['CFBundleShortVersionString']=='0.8.4' and plist['CFBundleVersion']=='84' and plist['LSMinimumSystemVersion']=='12.0'
+results=json.loads(Path('build/results.json').read_text())
+rom=results['rom_sha256']
 model = MachO(str(binary))
 assert len(model.headers)==2
 assert {x.header.cputype for x in model.headers}=={0x1000007,0x100000c}
@@ -30,8 +33,8 @@ checks = []
 for h in model.headers:
     assert h.offset % 16384==0 and h.header.filetype==2
     data = raw[h.offset:h.offset+h.size]
-    assert rom.encode() in data
-    assert b'InitialD-083.idpkg' in data and b'/usr/bin/osascript' in data
+    assert rom.encode() in data and results['gd_sha256'].encode() in data
+    assert b'InitialD-084.idpkg' in data and b'/usr/bin/osascript' in data
     libs=[d.split(bytes(1))[0].decode() for l,c,d in h.commands if l.cmd == 12]
     assert libs == ['/usr/lib/libSystem.B.dylib'],libs
     cmd = {l.cmd:c for l,c,d in h.commands}

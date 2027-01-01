@@ -178,16 +178,16 @@ def terrain(data, mountain):
 
 
 def label(data):
-    """Stamp 0.8.3 on the cached 0.8.0 BGR555 footer."""
+    """Stamp 0.8.4 on the cached 0.8.0 BGR555 footer."""
     image = np.frombuffer(data, '<u2').reshape(160, 240).copy()
     glyph = image[152:157, 24:27]
     if not np.array_equal(glyph, image[152:157, 12:15]):
         raise ValueError("Unexpected title digit")
     ink = glyph[0, 0]
     glyph[:] = 0
-    glyph[::2, :] = ink
-    glyph[1, 2] = ink
-    glyph[3, 2] = ink
+    glyph[:3, 0] = ink
+    glyph[2, :] = ink
+    glyph[:, 2] = ink
     return image.tobytes()
 
 
@@ -216,7 +216,7 @@ def finish(work, rows):
 
 LINKED = {
     **shoulder82.LINKED,
-    "titleV3Frame": "acc05609bc51da243d782b0173e925af70662a56c8f63b66f53558d21f64c1cd",
+    "titleV3Frame": "9cbf84b31012b260b25bec6b80cbab05c01cfae462b4f9fee211bcb7226f7399",
     "tourRoads": "289950f8e92c4ca96709524c187a0b9439ee2a5a412ec2b92ebb771637829c20",
     "world_back": "db35bb7df18dce33544a7d573a4b0afb14085b1093bf011dd4ddc6c027dc8fa7"
 }

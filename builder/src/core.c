@@ -186,7 +186,7 @@ static int builder_run_impl(const pathchar *gd,const pathchar *package,
         if (!file_size(f,&size) || size!=HEADER_SIZE+ROM_SIZE+16u ||
             fread(header,1,HEADER_SIZE,f)!=HEADER_SIZE) goto done;
     }
-    if (memcmp(header,"IDGT083\001",8)) goto done;
+    if (memcmp(header,"IDGT084\001",8)) goto done;
     result=read_disc(gd,header+8,key,&job); if (result) goto done;
     result=RESULT_MEMORY; plain=malloc(ROM_SIZE);
     if (!plain) goto done;
@@ -231,12 +231,12 @@ int builder_run_memory(const pathchar *gd,const unsigned char *package,size_t si
 }
 const char *builder_stage(enum Stage s) {
     static const char *names[]={"Checking files", "Reading gds-0033.chd", "Reading data package",
-        "Authenticating and restoring", "Verifying v0.8.3 ROM", "Saving ROM", "Complete"};
+        "Authenticating and restoring", "Verifying v0.8.4 ROM", "Saving ROM", "Complete"};
     return s>=STAGE_CHECK && s<=STAGE_DONE ? names[s] : "Working";
 }
 const char *builder_message(int code) {
     static const char *messages[]={
-        "ROM created. SHA-256 matches the verified v0.8.3 build.",
+        "ROM created. SHA-256 matches the verified v0.8.4 build.",
         "ROM data is unavailable. Download a fresh copy of the program.",
         "ROM data is invalid, truncated or damaged. Download a fresh copy of the program.",
         "Memory or cryptographic provider could not be initialized.",

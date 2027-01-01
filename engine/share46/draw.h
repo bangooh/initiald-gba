@@ -57,7 +57,14 @@ static inline void paint46(volatile u16 *pal,int preset,unsigned lights){
         for(int i=0;i<8;i++)pal[48+16*i]=pal[gold[i]];
     }
 }
+// A double-size column still samples only 32x64 texels. Clip DMA
+// to complete 8-texel rows, using the actual inverse affine transform.
+// OAM, body decode and all contact coordinates remain independent.
+static int tail18;
+static u8 rows18[3];
 static __attribute__((noinline)) void copyRival30(void){
+    int repair=tail18;
+    tail18=0;
     int model=rivalModel54();
     if(frontView){
         dma(canvas46,VR(0x13000),4096);
@@ -66,7 +73,7 @@ static __attribute__((noinline)) void copyRival30(void){
         else paint46(pal,preset43(),rival.lamps|(!!night<<1));
         return;
     }
-    if(!((rival.shown^tag41())&~(1023<<8))){
+    if(!repair && !((rival.shown^tag41())&~(1023<<8))){
         const u32 *ops=tire46+tireOffset46[model][rival.pose];
         for(;;){
             unsigned cmd=*ops++;
@@ -76,7 +83,27 @@ static __attribute__((noinline)) void copyRival30(void){
         return;
     }
     const u16 *p=upload46+offset46[layout46[model][rival.pose].key];
+    // On a repeated body restore the full resident copy once, even if
+    // the tire or light tag would normally skip the upload.
+    int crop=mode19==LINK_VS29 && cameraSample44[9]>=144 &&
+             ((rival.shown^tag41())&63);
     unsigned dest=0x13000;
+    if(crop){
+        // The immutable 102 upload layouts all end a run at tiles 32,
+        // 64 and 96. No operation crosses a column or page boundary.
+        for(int i=0;i<3;i++){
+            unsigned used=0,limit=rows18[i];
+            do{
+                unsigned op=*p++;
+                unsigned n=op>>8;
+                if(used<limit)
+                    dma(canvas46+((op&255)<<6),VR(dest+(used<<6)),n<<6);
+                used+=n;
+            }while(used<32);
+            if(limit<32)tail18=1;
+            dest=i==1?0x11e00:dest+2048;
+        }
+    }
     for(;;){
         unsigned v=*p++;
         if(!v)break;
@@ -119,13 +146,17 @@ static __attribute__((noinline)) void prepare46(int model,int pose,int hold){
 #include "../common51/view.h"
 #include "../common51/turn80.h"
 #include "../level56/straight.h"
-#include "project7.h"
+static inline int inverse7(int d){
+    if(d>8192)return (int)div45(8192,(d+7)>>3);
+    return d<=2048?(int)div45(65536,d):
+           d<=4096?(int)div45(32768,(d+1)>>1):(int)div45(16384,(d+3)>>2);
+}
 #include "low9.h"
 static int yieldedT2;
 static __attribute__((noinline)) void drawShared46(int k,int heading,int width,int height,
                                                      int ray,int front,int id,int pivot){
     int distance=rival.s-car.s;
-    (void)width;(void)height;int depth=distance;
+    int depth=distance;
     unsigned dt=(unsigned)car.frames-last45.tick;
     int gap=last45.key!=id+1+front*128 || dt>1;
     int pose=chooseView51(k,heading,ray,front,id,&depth);
@@ -151,7 +182,7 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
     // Weather, headlights and scenery still need to be drawn after both
     // cars. The IWRAM snow pass has a different budget. The counters
     // below affect only the displayed yaw and steering inset.
-    int threshold=courseId>=16?59:56;
+    int threshold=courseId>=16?59:(!dirty && held46>=3 && copyCycles<260?58:56);
     if(link)tight=(late>=(held46>=2?threshold:44) && late<160) ||
                 (car.frames==1 && pose==prev);
     int hold=(!front||link) && changed && rival.shown>=0 && mag(pose-prev)<=(link?6:4) &&
@@ -175,6 +206,27 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
     // costlier than waiting on small same-side steering changes.
     if(front && distance<5*4096 && (pose-26)*(prev-26)<=0 &&
        mag(pose-prev)>=3 && late<54)hold=0;
+    // Shown packs a signed wheel offset in [-8,8] around 32*angle.
+    // During a short wet or night pass, protect the tight lines when both
+    // bodies have to change. Never defer an off-screen re-entry here.
+    int dual11=((shown+16)>>5)!=512+angle;
+    static int debt11;
+    int lean11=link && !front && (night || (dual11 && rainMode)) && !hold && late>=(dual11?69:77) && late<160 &&
+               changed && rival.shown>=0 && mag(pose-prev)<=14 && debt11<2;
+    // During a close chase pass, if the preceding transfer spent more
+    // than 550 ticks and both cars need new art, give the last valid
+    // flank one additional tick. Never freeze position, scale or lamps.
+    if(link && !front && dirty && dual11 && !hold && held46==1 &&
+       copyCycles>=550 && late<160 && rival.shown>=0 && debt11==0 &&
+       mag(pose-prev)<=9 && cameraSample44[12]>=128*256)
+        lean11=1;
+    debt11=lean11?debt11+1:0;
+    hold|=lean11;
+    // P13. As the bumper-view silhouette grazes either side of the
+    // display, cull and draw the live projected angle. A cached angle
+    // can have a different width, even at the same centre and depth.
+    if(front && link && pose!=prev && (unsigned)cameraSample44[3]>=240u*256u)
+        hold=0;
     held46=hold && (link || pose!=prev)?held46+1:0;
     if(hold)pose=prev;
     int model=rivalModel54();
@@ -184,24 +236,23 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
     if(items+p->count>128)return;
     int w=image->x1-image->x0+1,h=image->y1-image->y0+1;
     int q=pose-26;
-    int pd,pa,zx;
-    pd=zoom51(depth,id,model);
-    // R71. Fade in on the outer road, before the body reaches the
-    // edge. Use the centre of the 3D car, never the clipped OBJ bounds.
+    // P20. Fresh joint extents even if the art decoder holds a pose.
+    width=depth&65535;
+    height=(unsigned)depth>>16;
+    depth=distance;
     int flank=clamp((mag(cameraSample44[3]-120*256)-40*256)>>5,0,256);
-    if(flank && !front){
-        if(pd==minPd51[model]){
-            // R51 uses 28 inverse-scale units per half metre, ~74 Q12 units each.
-            int close=clamp(((pd-256)*74-depth)>>4,0,256);
-            pd-=rnd(24*close*flank,16);
-        }
-    }
-    pa=pd;
-    int z=front?inverse7(pd):(pd<=2048?(int)div45(65536,pd):65536/pd);
-    zx=front?inverse7(pa):z;
+    int pa=factor45(w,clamp(width,32,2048),0);
+    int pd=factor45(h,clamp(height,32,2048),0);
+    pa=clamp(pa,192,16384);
+    pd=clamp(pd,minPd51[model],16384);
+    int zx=inverse7(pa),z=inverse7(pd);
     int W=(w*zx+128)>>8,Y=(h*z+128)>>8;
+    // Round the combined displacement. Cover [-16,16) at every seam.
+    static const u16 cap19[49]={16384,16384,4096,4095,2048,2047,1365,1365,1024,1023,819,819,682,682,585,585,512,511,455,455,409,409,372,372,341,341,315,315,292,292,273,273,256,255,240,240,227,227,215,215,204,204,195,195,186,186,178,178,170};
+    int both=(zx+2)>>2,span=(both+1)>>1;
+    if(pa>cap19[span])pa=cap19[span];
     int a=radius45(4096,pa),b=1+radius45(4095,pa);
-    int span=a+b;
+    int right=both-span;
     int center=p->rect[0].x*8+48,level=p->rect[0].y*8+32;
     Pos47 on={0};
     int pc,tail,slant,edge;
@@ -214,11 +265,11 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
         if(slope && mag(q)>10 && !mastWindow43(courseId,car.s)){
             int gain=8+clamp(mag(q)-10,0,13);
             int outPC=rnd(rnd(gain*slope,5)*pd,14);
-            matrix(0,pd);
+            matrix(0,pd);obj[0].d=pa;
             obj[2].d=outPC;
             tail=-rnd(outPC*z,2);
         }
-        on=anchor47(model,q,k,heading,front,z,slant,tail,edge,center,level);
+        on=anchor47(model,q,k,heading,front,zx,z,slant,tail,edge,center,level);
     }
     int large=pa<256||pd<256||((pc||tail)&&pd<384);
     matrix(31,pd);
@@ -237,43 +288,18 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
         yPos=settle81(yPos,on.frontY+pivot,on.rearY+pivot,on.rearRow+pivot,depth);
     if(!front){
         yPos+=motion51(model,pose,z,front);
-        yPos-=hillCar(cameraSample44[12]-horizon*256);
+        // Two road contacts in Q8. A fixed sprite can translate but not
+        // stretch its wheelbase. Minimise the shared vertical error and
+        // fade out the rear tyre as it passes below the visible road.
+        if(!flatW5){
+            int zero=(horizon+1)*256;
+            int nf=hillCar(on.frontRow-zero);
+            int nr=hillCar(on.rearRow-zero);
+            int weight=clamp((168*256-on.rearRow+nr)>>5,0,128);
+            yPos-=nf+rnd((nr-nf)*weight,8);
+        }
     }
     int mx=(on.x+128)>>8,my=(yPos+128)>>8;
-    // W7: map the source pose at the settled near rear contact. Both
-    // views keep their W5 road, pitch, heave and suspension calculation.
-
-    if(!front && depth>0 && depth<71270){
-        int n=mag(q),hand=q<0?-1:1;
-        Plane7 f=project7(q,model,pd,depth,pc,tail==slant?pc:(i16)obj[2].d);
-        const Patch47 *pt=&pivot47[model][n][1];
-        // At a centered view use the axle midpoint. Avoid a switch of
-        // visible wheel at q=0 or during the first few steering steps.
-        int amount7=n<4?n*64:256;
-        int u=1024+hand*(pt->u+((pt->du*amount7+128)>>8))-center*16;
-        int v=pt->v+((pt->dv*amount7+128)>>8)-level*16;
-        int ax=(u*z+8)>>4,oldZ=z;
-        int before=incline47(ax,slant,tail,edge*256,-hand);
-        pa=f.pa;pd=f.pd;
-        zx=inverse7(pa);z=inverse7(pd);
-        a=radius45(4096,pa);b=1+radius45(4095,pa);span=a+b;
-        edge=q<0?b:-a;
-        slant=-rnd(f.body*z,2);
-        tail=slant;
-        obj[124].d=pa;obj[126].d=f.body;obj[127].d=pd;
-        if(f.end!=f.body && !mastWindow43(courseId,car.s)){
-            tail=-rnd(f.end*z,2);
-            obj[0].d=pa;obj[1].d=0;obj[2].d=f.end;obj[3].d=pd;
-        }
-        int nx=(u*zx+8)>>4;
-        int after=incline47(nx,slant,tail,edge*256,-hand);
-        // Round once per axis, after applying the correction to the
-        // subpixel W5 anchor. Keep the live road correction in yPos.
-        mx=(on.x+ax-nx+128)>>8;
-        my=(yPos+rnd(v*(oldZ-z),4)+rnd(before-after,14)+128)>>8;
-        W=(w*zx+128)>>8;Y=(h*z+128)>>8;
-        large=pd<384 && (slant || tail);
-    }
     int cx=mx+rnd((image->x0+image->x1+1-center*2)*zx,9);
     int cy=my+rnd((image->y0+image->y1+1-level*2)*z,9);
     // During an overtake a new source pose can move the silhouette
@@ -292,16 +318,24 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
         mx+=offset;cx+=offset;
     }
     if(cx+((W+3)>>1)<=0||cx-((W+2)>>1)>=240||cy< -48||cy>=211)return;
+    int crop18=link && cy>=144;
+    if(crop18)rows18[0]=rows18[1]=rows18[2]=0;
     unsigned tile=384;
     int start=items;
     for(int i=0;i<p->count;i++){
         Rect46 r=p->rect[i];
         int rw=r.w*8,rh=r.h*8;
-        int dx=i<3?(i-1)*span:rnd((r.x*8+rw/2-center)*zx,8);
+        int dx=i<3?(i==0?-span:i==1?0:right):rnd((r.x*8+rw/2-center)*zx,8);
         int dy=i<3?0:rnd((r.y*8+rh/2-level)*z,8);
         if(i>=3){
-            if(r.x*8==center+48)dx=span+b+radius45(rw*128,pa);
+            if(r.x*8==center+48)dx=right+b+radius45(rw*128,pa);
             if(r.x*8+rw==center-48)dx=-span-a-1-radius45(rw*128-1,pa);
+            // If a second outer 8px tile exists, walk outward from the
+            // first tile's actual raster endpoint, not the image pivot.
+            if(r.x*8==center+56 || r.x*8+rw==center-56){
+                int l8=radius45(1024,pa),r8=1+radius45(1023,pa);
+                dx=r.x*8>center ? right+b+2*l8+r8 : -span-a-2*r8-l8;
+            }
             if(r.y*8==level+32)dy=1+radius45(8191,pd)+radius45(rh*128,pd);
             if(r.y*8+rh==level-32)dy=-radius45(8192,pd)-1-radius45(rh*128-1,pd);
         }
@@ -318,6 +352,15 @@ static __attribute__((noinline)) void drawShared46(int k,int heading,int width,i
             o->a=shape|0x2100|(large?512:0)|((y-ry)&255);
             o->b=(size<<14)|(rear?0:31<<9)|((x-rx)&511);
             o->c=0x400|tile;
+            if(crop18 && i<3){
+                int stepY=(i16)obj[rear?3:127].d;
+                int shear=(i16)obj[rear?2:126].d;
+                int high=32*256+(159-y)*stepY+mag(shear)*rx;
+                // Cyclic Y, or an unexpected axis direction, requires
+                // the original full column. Round outward, never inward.
+                rows18[i]=(y+ry>256 || y-ry<0 || stepY<=0)?32:
+                     clamp(1+(high>>11),0,8)*4;
+            }
         }
         tile+=r.w*r.h*2;
         if(tile==512)tile=240;

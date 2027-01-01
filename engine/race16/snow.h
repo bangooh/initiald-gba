@@ -66,6 +66,13 @@ static __attribute__((noinline)) void snowDraw(void){
     // In a link race only, reserve the serial slot after an expensive
     // upload. Retain the entire tyre spray and the same world-space seeds.
     // A light frame or either solo camera always uses all 64 candidates.
-    int budget=(vs29.active && LINE>=119 && LINE<160)?32:64;
+    // If the road and both bodies are already close to VBlank, draw
+    // only the first group of flakes. The snow clock and wheel spray
+    // still advance normally, with the same world-space samples.
+    int budget=64;
+    if(vs29.active){
+        int line=LINE;
+        if(line>=119 && line<160)budget=line>=146?10:line>=138?20:32;
+    }
     snowField(dx,dy,dz,sx,sy,sz,phase1,phase2,t,budget);
 }

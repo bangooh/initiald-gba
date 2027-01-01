@@ -10,7 +10,7 @@ Take the AE86 down Akina at night. Try putting an inside wheel in the gutter thr
 
 The game runs natively on the GBA. Pick one of 35 cars from seven makes, choose a paint color and transmission, and follow a tuning course. Your driver card keeps your upgrades, race results and course records.
 
-**[v0.8.3](RELEASES.md#v083-english)** · Challenge another driver over a GBA Wireless Adapter or a Link Cable. Both players press **START** to race. All 35 rival cars have new artwork for both camera views. Trees and shrubs follow the slope more closely, and fences follow the retaining wall or road shoulder.
+**[v0.8.4](RELEASES.md#v084-english)** · Chase-view rivals now scale with both the camera angle and their heading. All 35 cars use the new projection. Look for better detail in the roadside trees and smoother transitions where fences follow a wall around a bend.
 
 Night races use a 54° headlight beam in both views. Roadside trees no longer leave dark patches on the lit pavement. In chase view, your rear plate shows the first three characters of your driver name. Enter `BANGO` and you'll see `BAN` on the car.
 
@@ -28,7 +28,7 @@ Drive both directions on **Myogi, Usui, Akagi, Akina, Irohazaka, Happogahara, Sh
 
 ## Link Battle
 
-Run the same v0.8.3 build on both systems. Choose a driver and reach **Select Mode** on each. Wireless support is experimental. The emulator tests used a simulated adapter. Physical adapters still need testing.
+Run the same v0.8.4 build on both systems. Choose a driver and reach **Select Mode** on each. Wireless support is experimental. The emulator tests used a simulated adapter. Physical adapters still need testing.
 
 | How to connect | What to do |
 | --- | --- |
@@ -62,7 +62,7 @@ On **Select Car**, press **Left / Right** to change models and **Up / Down** to 
 
 Follow the [Linux build guide](BUILDING.md) to build locally from this repository and the specified revision of Reimagined. The guide covers setup, verification and troubleshooting. This repository contains the GBA engine and converters. Game assets and a playable ROM are not included.
 
-Compare the SHA-256 of your local `InitialD-GBA-v0.8.3.gba` with the [reference build](RELEASES.md#v083-verification).
+Compare the SHA-256 of your local `InitialD-GBA-v0.8.4.gba` with the [reference build](RELEASES.md#v084-verification).
 
 The game uses **128 KiB Flash** for five driver profiles. Two recent Time Attack ghosts can carry over between sessions. Back up your save before changing builds. Start from power-on and avoid loading an older emulator save state.
 

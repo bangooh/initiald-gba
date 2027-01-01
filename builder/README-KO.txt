@@ -1,8 +1,8 @@
-Initial D GBA 0.8.3 | Bangoo
-ROM 생성기 • 35차종 범퍼뷰 그래픽 개선
+Initial D GBA 0.8.4 | Bangoo
+ROM 생성기 • 리어뷰와 도로 주변 풍경 개선
 
 ZIP을 모두 푼 뒤 운영체제에 맞는 파일을 실행합니다.
-Windows 10/11 x64    Windows/InitialDRomBuilder-0.8.3.exe
+Windows 10/11 x64    Windows/InitialDRomBuilder-0.8.4.exe
 macOS 12 이상         macOS/Initial D GBA ROM Builder.app (Apple Silicon 및 Intel)
 
 1. 원본 gds-0033.chd를 선택하세요. Windows에서는 Browse를 누릅니다.
@@ -15,17 +15,20 @@ macOS 12 이상         macOS/Initial D GBA ROM Builder.app (Apple Silicon 및 I
 
 입력 파일은 236,940,011바이트이며 전체 SHA-256도 일치해야 합니다.
 입력 SHA-256   9be8db03c0f75415373937545786ac6f6b9d12627f0f0584ff9f2f5cd414cf8e
-출력 SHA-256   bc4311a5fa6963350996e117a295559d86aed2fd9a4f17bcd70ba0634a94625e
+출력 SHA-256   3f46745d13f25153f41d8ce06df6a0344500cd484896b05c9f2f694773bdab25
 
-0.8.3에서는 범퍼뷰에 등장하는 상대 차량 35종을 모두 새로 그렸습니다.
-높이 0.98m, 거리 9m에서 3D 모델을 렌더링해 2D 이미지로 만들었습니다.
-주행 중에는 도로의 높낮이에 맞춰 앞뒤 바퀴의 접지 위치를 보정합니다.
+리어뷰에서 차량이나 카메라가 회전할 때 3D 투영으로 상대 차량 35종의 크기와 비율을 보정합니다.
+차체 색이 깜빡이거나 외곽에 틈이 생기는 현상도 수정했습니다.
+도로 주변의 지형을 더 입체적으로 표현하고, 갓길과 비탈에 놓인 사물이 지면에 더 잘 맞도록 했습니다.
+옹벽과 철망을 다듬고 나무의 해상도를 높였습니다.
+
+유선 및 무선 링크 배틀에서는 두 기기 모두 v0.8.4를 사용하세요.
 새 카드의 기본 설정은 HILLS NORMAL과 HILL SPEED ON입니다. 기존 카드는 설정을 유지합니다.
 기존 카드에 설정 기록이 없으면 HILL SPEED는 OFF로 시작합니다.
 CARD OPTIONS에서 HILL SPEED를 바꾸고 A로 저장하세요. B는 취소입니다.
 경사에 따른 속도 변화는 오프라인 대전에 적용됩니다. 타임어택과 통신 대전의 속도는 그대로입니다.
 출력 파일 크기는 32 MiB입니다.
-기본 파일 이름은 InitialD-GBA-v0.8.3.gba입니다.
+기본 파일 이름은 InitialD-GBA-v0.8.4.gba입니다.
 전원을 켜서 새 ROM을 시작하세요. 이전 빌드의 에뮬레이터 상태 저장은 불러오지 마세요.
 기존 세이브를 백업하고 플래시 카트리지의 저장 형식은 Flash 128 KiB로 지정하세요.
 저장에 실패하면 쓰기 가능한 로컬 폴더를 선택하고 여유 공간을 40 MiB 이상 확보하세요.

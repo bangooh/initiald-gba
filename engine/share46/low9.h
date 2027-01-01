@@ -89,7 +89,9 @@ static __attribute__((noinline,section(".run9"))) void projectRows9(int extent,i
 // The hardware beam uses DMA3, so all transfers are from the CPU.
 extern u32 __run9_start[],__run9_src[],__run9_end[];
 static u32 canvasBack9[384] __attribute__((aligned(4)));
-static __attribute__((noinline)) void burst9(u32 *dst,const u32 *src){
+// The lens changes on a view switch, when the VBlank upload is also
+// expensive. Run the three exact 32-byte copy loops from internal RAM.
+static FAST void burst9(u32 *dst,const u32 *src){
     unsigned n=((unsigned)__run9_end-(unsigned)__run9_start)>>5;
     __asm__ volatile(
         "1:\n ldmia %1!,{r2-r8,r12}\n stmia %0!,{r2-r8,r12}\n"
@@ -118,12 +120,21 @@ static __attribute__((noinline)) void prepareLow9(int m,int q,const LowAnchor9 *
     if(project9) {
         int f=sign*p->u[0],r=sign*p->u[1];
         int inc=(k && f!=r)?ratioW5(65536,r-f):0;
-        for(int j=0;j<32;j++){
-            int t=clamp(rnd((8*j-124-f)*inc,8),0,256);
-            // A continuous depth gradient along the 3D wheelbase, easing
-            // into each end cap, measured around the optical horizon.
-            int s=rnd(t*t*(768-2*t),16);
-            lowLens9[j]=64-k+rnd(2*k*s,8);
+        // Straight-on views have one common scale. Saturated outer
+        // rays are exactly the two endpoints of the original cubic.
+        if(!inc){
+            for(int j=0;j<32;j++)lowLens9[j]=64-k;
+        }else{
+            int u=(-124-f)*inc;
+            for(int j=0;j<32;j++,u+=8*inc){
+                int t=rnd(u,8);
+                if(t<=0)lowLens9[j]=64-k;
+                else if(t>=256)lowLens9[j]=64+k;
+                else{
+                    int s=rnd(t*t*(768-2*t),16);
+                    lowLens9[j]=64-k+rnd(2*k*s,8);
+                }
+            }
         }
         projectRows9(p->extent,reload,k);
         burst9(__run9_start,canvasBack9);
@@ -168,7 +179,8 @@ static __attribute__((noinline)) void drawLow9(int model,int pose,int heading,in
             across=lowRemote9->wheelX[j];
         }
         Ground44 foot=section44(depth,across,2);
-        road[i]=foot.y-(flatW5?0:hillCar(foot.y-horizon*256));
+        // depth[] is relative to the horizon, lens[r] starts one row lower.
+        road[i]=foot.y-(flatW5?0:hillCar(foot.y-(horizon+1)*256));
         ax[i]=sign*p->u[i];ay[i]=p->v[i];
     }
     int dx=rnd((ax[0]-ax[1])*z,2);

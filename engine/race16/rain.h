@@ -8,17 +8,17 @@ static WetSample wetTrail[12];
 static unsigned rainTick,rainRand;
 // R40: OBJ 320..335 splash/spray, 336..383 one 8x32 streak per
 // wetTrail ring position. OBJ 384..511 stay free for the second car.
-// Cache each position's atlas key, with bit 7 set until the VBlank copy.
+// Cache the current atlas key of each wetTrail position.
 static u8 rainSlot40[12];
+// Each age is visited at most once in a refresh. Carry only the
+// changed entries into VBlank instead of testing all twelve slots.
+static u8 wetIds10[12],wetCount10;
 static __attribute__((noinline)) void rainUpload40(void){
-    for(int i=0;i<12;++i){
-        unsigned key=rainSlot40[i];
-        if(key&128){
-            key&=127;
-            dma(rainTiles+key*128,VR(0x12a00+i*128),128);
-            rainSlot40[i]=key;
-        }
+    for(unsigned j=0;j<wetCount10;j++){
+        unsigned i=wetIds10[j];
+        dma(rainTiles+rainSlot40[i]*128,VR(0x12a00+i*128),128);
     }
+    wetCount10=0;
 }
 // snowpack.py ends its reciprocal table at 16 m, while a newly born
 // streak can be as far as 17 m. Extend round(2^20 / i) through i=544.
@@ -34,6 +34,7 @@ static void rainLoad(void){
     dma(p+208,(void*)0x05000260,416);
     dma(rainTiles+112*32,VR(0x12800),16*32);
     wetVerge6(p);
+    wetCount10=0;
     for(int i=0;i<12;++i)rainSlot40[i]=127;
 }
 static void rainStep(void){
@@ -47,15 +48,38 @@ static void rainStep(void){
     }
     ++rainTick;
 }
+// The existing heavy-frame budget is one sample. Evaluate its
+// coordinates and tile directly without entering the spray loop.
+static __attribute__((noinline)) void rainOne10(void){
+    if(!rainTick||items>=128||(rainTick-1)%26==25)return;
+    unsigned slot=(rainTick+11)%12;
+    WetSample *p=wetTrail+slot;
+    int z=p->z[0]-((car.s-p->s)>>4);
+    if(z<=192)return;
+    unsigned inv=(z+4)>>3;
+    int sc=inv<=512?snowInv[inv]:rainFar40[inv<545?inv-513:31];
+    int x=120+(((p->u[0]-((car.x-p->x)>>4))*sc)>>16);
+    int y=horizon-((1075*sc)>>16);
+    if((unsigned)(x+3)>=246 || (unsigned)(y+16)>=192)return;
+    int len=clamp((sc*7+12288)>>14,0,3);
+    int tilt=clamp(((x-120)*(car.v>>8))>>12,-3,3);
+    Obj *o=obj+items++;
+    o->a=0x8000|((y-16)&255);o->b=0x4000|((x-4)&511);
+    int key=len*7+tilt+3;
+    if(rainSlot40[slot]!=key){rainSlot40[slot]=key;wetIds10[wetCount10++]=slot;}
+    o->c=0xd400|(336+4*slot);
+}
 static __attribute__((noinline)) void rainDraw(void){
     // Wet two-player nights share the remaining line budget with both cars.
     // Keep the simulation and newest rain records even on a long render.
-    int tight=vs29.active && LINE>=(night?98:117);
-    int ages=tight?4:11;
+    int line=LINE;
+    int tight=vs29.active && line>=(night?87:105);
+    if(tight && line>=122){rainOne10();return;}
+    int ages=tight?(line>=112 ? 2 : 4):11;
     int h=horizon,eye=frontView?312:664,back=frontView?0:1200;
     int last=(rainTick+11)%12;
     int allow=1;
-    for(int i=0;i<4;i++){
+    if(!tight)for(int i=0;i<4;i++){
         int s=car.surface[i]&15;
         if(s==6||s==7)allow=0;
     }
@@ -78,7 +102,7 @@ static __attribute__((noinline)) void rainDraw(void){
                 Obj *o=obj+items++;
                 o->a=0x8000|((y-16)&255);o->b=0x4000|((x-4)&511);
                 int key=len*7+tilt+3;
-                if((rainSlot40[slot]&127)!=key)rainSlot40[slot]=128|key;
+                if(rainSlot40[slot]!=key){rainSlot40[slot]=key;wetIds10[wetCount10++]=slot;}
                 o->c=0xd400|(336+4*slot);
             }
         }

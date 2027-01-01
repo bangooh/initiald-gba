@@ -16,12 +16,16 @@ SECTIONS {
  .engine : {
     __iw_start = .;
     *(.iwram*) *(.data*)
-    . = ALIGN(4); __iw_end = .;
+    /* Keep reset-time IWRAM transfer size identical to #6. Wireless
+       discovery uses the hardware timer to stagger adapter scans. */
+    . = MAX(ALIGN(4), 0x030077f0); __iw_end = .;
  } >FAST AT>ROM
  __iw_src = LOADADDR(.engine);
  .game : { *(.text*) *(.rodata*) . = ALIGN(4); } >ROM
  .assets : { . = ALIGN(4); KEEP(*(.assets)) } >ROM
- .bss (NOLOAD) : { __bss_start = .; *(.bss*) *(COMMON) . = ALIGN(4); __bss_end = .; } >RAM
+ .bss (NOLOAD) : { __bss_start = .; *(.bss*) *(COMMON)
+    /* Preserve P7 reset duration for adapter discovery after removing the old tree mask. */
+    . = MAX(ALIGN(4), 0x0202b98c); __bss_end = .; } >RAM
  .scratch (NOLOAD) : { *(.scratch) } >RAM
  /DISCARD/ : { *(.ARM.exidx*) *(.ARM.extab*) *(.comment*) *(.eh_frame*) }
 }

@@ -1,4 +1,4 @@
-// One envelope for foliage and one for rock, every 4 m in path order.
+// P13. Only the road cut and stone meet the distant panorama.
 typedef struct {u16 at; i16 side; u8 kind,tall; i16 riseQ6;} Landmark;
 typedef struct {const u16 *first;const Landmark *list;const u8 *profile;} World;
 #include "../build/world/world.h"
@@ -41,13 +41,6 @@ static void landscape(int m){
     dma(vistaMap[0],VR(0xc000),512);
     dma(vistaMap[1],VR(0xc800),512);
     if(changes)dma(silhouette,VR(0xb000),changes*32);
-}
-extern const u32 skyDict[];
-static u32 skyPair[16] __attribute__((section(".scratch")));
-static const u16 *lastSky;
-static __attribute__((noinline)) void unpackSky(const u16 *key){
-    lastSky=key;
-    for(int i=0;i<16;i++)skyPair[i]=skyDict[key[i]];
 }
 // R59. Height and signed slope index the same masks in ARM and portable C.
 // Each cut byte counts empty prefix and solid suffix rows in its two nibbles.
@@ -182,21 +175,9 @@ static FAST __attribute__((naked)) int stamp27(const Vista27 *state,int i,int en
         // Build eight row predicates at once, one low bit per nibble.
         // A layer is visible at floor(min(a,b)/8), solid at ceil(max(a,b)/8).
         // A shift of 32 on ARM yields zero, so height 64 needs no sentinel.
-        // Forest uses r0/r1, grass r2/r3, wall r6/r9.
+        // Codes 1, 2, 3 denote panorama, bank, wall. No hidden forest
+        // pass or rough mask at the joining edge.
         "ldr lr,=0x11111111\n"
-        "ldrb r0,[r12,#0]\n"
-        "ldrb r1,[r12,#4]\n"
-        "cmp r0,r1\n"
-        "movgt r10,r0\n"
-        "movgt r0,r1\n"
-        "movgt r1,r10\n"
-        "and r0,r0,#120\n"
-        "mov r0,r0,lsr #1\n"
-        "mov r0,lr,lsl r0\n"
-        "add r1,r1,#7\n"
-        "and r1,r1,#120\n"
-        "mov r1,r1,lsr #1\n"
-        "mov r1,lr,lsl r1\n"
         "ldrb r2,[r12,#1]\n"
         "ldrb r3,[r12,#5]\n"
         "cmp r2,r3\n"
@@ -224,29 +205,18 @@ static FAST __attribute__((naked)) int stamp27(const Vista27 *state,int i,int en
         "mov r9,r9,lsr #1\n"
         "mov r9,lr,lsl r9\n"
 
-        // Preserve the wall and ridge shortcuts even if edges meet.
-        // Each nibble in r10 holds the base layer plus one in bits 0..1
-        // and the last visible layer plus one in bits 2..3.
-        "orr r0,r0,r9\n"
-        "orr r3,r3,r9\n"
-        "orr r1,r1,r3\n"
-        "and r3,r3,r0\n"
-        "and r1,r1,r0\n"
-        "add r9,r9,r3\n"
-        "add r10,r9,r1\n"
-        "orr r2,r2,r6\n"
-        "and r2,r2,r0\n"
-        "and r6,r6,r0\n"
-        "add r0,r0,r2\n"
+        // Each boundary contributes 1 to the base when solid, 4 to
+        // the end when visible. The bank is never below the stone.
+        "add r10,lr,r3\n"
+        "add r10,r10,r9\n"
+        "add r0,lr,r2\n"
         "add r0,r0,r6\n"
         "orr r10,r10,r0,lsl #2\n"
         "mov r6,#0\n"
 
-        // Use ridge art for base zero. Other values address the same
-        // forest, grass and wall rows as the portable version.
         "2:\n"
         "and r9,r10,#3\n"
-        "cmp r9,#0\n"
+        "cmp r9,#1\n"
         "ldreq r12,[sp]\n"
         "ldrbeq r0,[r12,r6,lsl #3]\n"
         "beq 3f\n"
@@ -256,9 +226,6 @@ static FAST __attribute__((naked)) int stamp27(const Vista27 *state,int i,int en
         "cmp r9,#2\n"
         "andeq r1,r6,#8\n"
         "addeq r0,r8,r1\n"
-        "cmp r9,#1\n"
-        "cmpeq r6,#16\n"
-        "addlo r0,r0,#16\n"
         "3:\n"
         "and r1,r10,#12\n"
         "cmp r1,r9,lsl #2\n"
@@ -277,9 +244,6 @@ static FAST __attribute__((naked)) int stamp27(const Vista27 *state,int i,int en
         "cmp r9,#1\n"
         "andeq r2,r6,#8\n"
         "addeq r12,r8,r2\n"
-        "cmp r9,#0\n"
-        "cmpeq r6,#16\n"
-        "addlo r12,r12,#16\n"
         "ldr r2,[r4,#12]\n"
         "add r2,r2,r12,lsl #5\n"
         "ldr r3,[sp,#4]\n"
@@ -295,8 +259,7 @@ static FAST __attribute__((naked)) int stamp27(const Vista27 *state,int i,int en
         "cmp r12,#31\n"
         "movgt r12,#31\n"
         "add r3,r3,r12,lsl #4\n"
-        "cmp r9,#0\n"
-        "addne r3,r3,#512\n"
+        "add r3,r3,#512\n"
         "ldr r0,[r4,#16]\n"
         "add r0,r0,r11,lsl #5\n"
         "bl blend23\n"
@@ -332,73 +295,103 @@ static FAST __attribute__((naked)) int stamp27(const Vista27 *state,int i,int en
     );
 }
 #endif
-// Three unsigned byte lanes hold forest, grass and wall. Each value is
-// at most 64. The per-lane guard bit prevents borrow into a neighbour,
+// Parallel unsigned byte lanes for two surfaces and their inverses.
+// Each value including the slope cap is below 128. The per-lane guard bit prevents borrow into a neighbour,
 // and expands into 0xff precisely when cur <= cap.
 static inline u32 minHeights27(u32 cur,u32 cap){
-    u32 bits=((cap|0x808080)-cur)&0x808080;
+    u32 bits=((cap|0x80808080)-cur)&0x80808080;
     u32 keep=(bits<<1)-(bits>>7);
     return cap^((cur^cap)&keep);
 }
 #if !defined(__arm__) || defined(__thumb__)
 static inline int edgeHeight27(u32 sample,int k){return (sample>>(k*8))&255;}
 #endif
+// In the upper pair, increasing the value moves the surface up.
+// A bias of 66 also accommodates the virtual row 65 for an absent bank.
+static inline u32 bidirectional13(u32 pair){
+    return pair|((0x4242-pair)<<16);
+}
+static inline u32 slope13(u32 *p,u32 h,u32 rise){
+    return *p=minHeights27(*p,h+rise);
+}
 static FAST void terrainMap(int station,int cam,int link){
     static u32 top[32];
     int stage=pending;
     const u32 *pixels=(const u32*)(skyImage);
     if(stage<=0){
     samplePan=pan;
-    const u16 *keyS=(const u16*)worlds[courseId].profile+(station>>14)*8;
-    if(keyS!=lastSky)unpackSky(keyS);
-    const u8 *src=(const u8*)skyPair;
-    int f=(station>>6)&255;
-
-    // Match the same angular column in the last completed panorama. The
-    // previous heights can be read in place by sweeping towards the shift.
-    // Rebuild from the source at race start, restart and camera change.
-    int shift=((32+(samplePan>>3)-(activePan>>3))&63)-32;
-    int follow=stage==0 && !freshLensT2 && (unsigned)(shift+2)<=4;
-    freshLensT2=0;
-    int dir=shift<0?-1:1;
-    int bias=cam-(pan&7)+4;
-    changes=0;
-    for(int i=dir<0?31:0;(unsigned)i<32;i+=dir){
-        int x=clamp(8*i+bias,0,247);
-        int j=x>>3;
-        int a=src[j]*8+(src[j+1]-src[j])*(x&7);
-        int b=src[32+j]*8+(src[33+j]-src[32+j])*(x&7);
-        int h=(a+(((b-a)*f)>>8)+4)>>3;
-        // Back and bank share the foliage atlas. The front strip masks
-        // the lower portion and joins the stone face at its projected crest.
-        int forest=64-clamp(h,crest[i]>2?crest[i]:2,62);
-        int grass=64-crest[i];
-        int wall=64-stone[i];
-        u32 packed=forest|(grass<<8)|(wall<<16);
-        if(follow){
-            u32 old=top[clamp(i+shift,0,31)];
-            // R64. Move a quarter of the way towards the new cut in the
-            // same angular column. Two half steps round towards the new
-            // cut so even a one-row difference settles. Unlike a single
-            // 3*old+new sum, no byte overflows when both inputs are 64.
-            u32 roundUp=(((packed|0x808080)-old)&0x808080)>>7;
-            packed=((packed+old+roundUp)>>1)&0x7f7f7f;
-            packed=((packed+old+roundUp)>>1)&0x7f7f7f;
-            // Limit both directions to two texture rows per completed
-            // panorama before applying the spatial slope bounds.
-            u32 upper=minHeights27(packed,old+0x020202);
-            packed=old+upper-minHeights27(old,upper+0x020202);
-        }
-        top[i]=packed;
+    // P12. The original course panorama already contains the distant
+    // ridge and tree line. Use that world-azimuth image all the way to
+    // the cut. A second maxima field from successive 4 m stations used
+    // to move the skyline independently during steering and on straights.
+    (void)cam;
+    (void)station;
+    // P13. Limit spatial slopes in the current cross section first.
+    // Filtering before this pass let an adjacent column pull an already
+    // filtered seam back up on every other panorama.
+    static u32 goal[32],history[32];
+    static u16 oldest[32];
+    const u32 slope=0x0503;
+    u32 h=0x4040;
+    for(int i=0;i<32;i++){
+        u32 raw=(64-crest[i])|((64-stone[i])<<8);
+        raw+=(raw&0x4040)>>6;
+        goal[i]=h=minHeights27(raw,h+slope);
     }
-    // R65. A near trunk can traverse two cells per frame. Constrain
-    // the actual grass edge sampled by treeFoot58, so the last opaque
-    // pixel stays on the slope, including along the ends of the view.
-    // The forest must stay above grass. Keep R64 rock geometry intact.
-    const u32 slope65=0x050303; // stone 5, grass 3, forest 3 per 8px
-    u32 h=top[0];
-    for(int i=1;i<32;i++)top[i]=h=minHeights27(top[i],h+slope65);
-    for(int i=30;i>=0;i--)top[i]=h=minHeights27(top[i],h+slope65);
+    int shift=((32+(samplePan>>3)-(activePan>>3))&63)-32;
+    int follow=stage==0 && !freshLensT2 && (unsigned)(shift+4)<=8;
+    freshLensT2=0;
+    changes=0;
+    for(int i=30;i>=0;i--)h=slope13(goal+i,h,slope);
+    // Track the last three displayed advances per world bearing.
+    // The previous three heights are monotone by induction. A movement
+    // in the opposite direction must wait for a stable edge. History
+    // advances once per whole panorama, never at a partial upload.
+    const u32 second=(courseId&~5u)==0 ? 0x100c100c : 0x080a0c0a;
+    int dir=shift<0?-1:1;
+    if(follow){
+        for(int i=dir<0?31:0;(unsigned)i<32;i+=dir){
+            int ix=clamp(i+shift,0,31);
+            u32 last=top[ix]>>8,prior=history[ix];
+            u32 past=bidirectional13(oldest[ix]);
+            oldest[i]=prior&65535;
+            history[i]=(last<<16)|(prior>>16);
+            top[i]=last<<8;
+            u32 now=bidirectional13(last);
+            u32 target=bidirectional13(goal[i]);
+            u32 ok=((now|0x80808080)-past)&0x80808080;
+            u32 diff=(target|0x80808080)-now;
+            u32 step=(((diff-0x02020202)&ok)>>7)+(((diff-second)&ok)>>7);
+            u32 pair=now+step;
+            // The bank may descend only as far as the stone.
+            unsigned g=pair&255,w=(pair>>8)&255;
+            if(g>w)pair-=g-w;
+            goal[i]=pair;
+        }
+        // Bound both directions separately. The previous surface already
+        // satisfies these slope bounds, so a held column stays still even
+        // if the column next to it requests the opposite direction.
+        const u32 limits=0x05030503;
+        u32 edge=goal[0];
+        for(int i=1;i<32;i++)edge=slope13(goal+i,edge,limits);
+        for(int i=31;i>=0;i--){
+            edge=minHeights27(goal[i],edge+limits);
+            unsigned g=(edge>>16)&255,w=edge>>24;
+            u32 back=edge>>16;
+            // The stone may rise only as far as the bank. Its permitted
+            // slope is larger, so clamping to the bank is safe here.
+            if(w>g)back-=(w-g)<<8;
+            u32 out=(edge&65535)+(0x4242-back)-(top[i]>>8);
+            top[i]=(out<<8)|(out&255);
+        }
+    }else{
+        for(int i=0;i<32;i++){
+            u32 pair=minHeights27(goal[i],0x4040);
+            history[i]=pair|(pair<<16);
+            oldest[i]=pair;
+            top[i]=(pair<<8)|(pair&255);
+        }
+    }
     }
     // The source heights and samplePan stay fixed until all 31 columns
     // are finished. During link battles let long frames make progress in
@@ -408,7 +401,7 @@ static FAST void terrainMap(int station,int cam,int link){
     int startCol=stage==1?split:0;
     int endCol=stage==0?split:31;
     if(stage>=0){
-        int endLine=link==3?94:link==2?106:link?99:(timedMode==2 && courseId<16?108:courseId>=16?88:night?90:95);
+        int endLine=link==3?103:link==2?87:link?88:(timedMode==2 && courseId<16?108:courseId>=16?88:night?90:95);
         int scanline=LINE;
         int left=endLine-(scanline>=160?scanline-228:scanline);
         int columns=left>0?left*3/4:0;
@@ -429,7 +422,7 @@ static FAST void terrainMap(int station,int cam,int link){
         // Ordered trapezoid edges. At a shared edge, use the same
         // interpolant for the bottom of the bank and the top of the wall.
         int fa=edgeHeight27(top[i],0),fb=edgeHeight27(top[i+1],0);
-        int ga=edgeHeight27(top[i],1),gb=edgeHeight27(top[i+1],1);
+        int ga=fa,gb=fb;
         int wa=edgeHeight27(top[i],2),wb=edgeHeight27(top[i+1],2);
         int lo=fa<fb?fa:fb,hi=wa>wb?wa:wb;
         for(int y=0;y<8;y++){
@@ -437,9 +430,9 @@ static FAST void terrainMap(int station,int cam,int link){
             if(q>=hi)tile=320+q+(col&7);
             else if(q+8>lo){
                 int tex[3]={256+(q<16?q+16:q)+(col&7),256+(q&8)+(col&7),320+q+(col&7)};
-                int base=ga<=q&&gb<=q?1:fa<=q&&fb<=q?0:-1;
-                if(base>=0)tile=tex[base];
-                int end=wa<q+8||wb<q+8?2:ga<q+8||gb<q+8?1:0;
+                int base=ga<=q&&gb<=q?1:0;
+                if(base)tile=tex[base];
+                int end=wa<q+8||wb<q+8?2:1;
                 if(end>base && changes<128){
                     const u32 *old=pixels+8*tile;
                     u32 *dst=silhouette[changes];

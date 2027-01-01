@@ -1,52 +1,199 @@
-// R58. The projected road edge + original lateral clearance already give
-// the rail-relative X in place(). Anchor by the last opaque trunk pixel.
-// Read the BG1 silhouette committed to the display, never the pending cut.
+// P8. Project the bank edge for wall posts using an exact integer
+// equivalent of seam58. The course compiler verifies all 14,704 cases.
 #include "../build/tree58.h"
+#include "../build/woods8.h"
 static inline int edge58(const u8 *map,const u8 *line,int u){
     unsigned j=(unsigned)u>>3;
-    int a=line[j],b=line[j+1];
-    return map[((15*a+b+7)<<3)+(u&7)];
+    int a=line[j],d=(int)line[j+1]-a;
+    return map[a+((d*((u&7)*2+1)+8)>>4)];
 }
-// Cache only the last displayed trunk for each nearby landmark. The exact
-// record, view and immediately preceding display frame must all match.
-// A wrapped frame counter can at most disable the filter for one frame.
-static u32 rootsSeen58[128];
-static inline int treeFoot58(int kind,int flip,int x,int base,int height,int record){
-    unsigned t=kind-TREE_FIRST70;
-    int h=height>64?64:height;
-    const signed char *stem=root70+(t*2+flip)*130+2*h;
-    int u=clamp(x+stem[0]+(pan&7),0,247);
-    const u8 *map=seam58+frontView*(65*128);
-    // The road can descend one more line after BG1 scroll saturates.
-    int road=horizon+4+(hillTop>3+HILL_DROP),ground=edge58(map,support,u);
-    int wall=edge58(map,wall58,u);
-    int root=base+stem[1];
-    if(ground>road)ground=road;
-    // A trunk well below the shoulder is already occluded by BG2. Pulling
-    // it onto a passing strip of rock would reveal an entire nearby tree.
-    u32 stamp=(((unsigned)record>>7 | (unsigned)frontView<<7)<<24)
-            | ((unsigned)(u16)frame<<8);
-    u32 *slot=rootsSeen58+(record&127),last=*slot;
-    int seen=(last&~255u)==stamp-256;
-    int prev=seen?(int)(last&255):root;
-    // R61 bumper view: a new trunk below the road stays occluded until its
-    // uncorrected contact rises above the road or it was already visible.
-    // Keep a tree on the crest until the wall recedes. A moving camera
-    // must not release it into the wall as its uncorrected foot drops.
-    if(wall<road && root>wall && (root<road+(frontView?0:8) || prev<road))root=wall;
-    // R64. Round the grass contact depth to the nearest pixel. A trunk
-    // approaching its 64 px cap already needs the full four pixels of
-    // contact before crossing a steep cell near the edge of the screen.
-    // Never extend through stone or past the start of the road surface.
-    int soil=ground+((h+8)>>4);
-    if(soil>road)soil=road;
-    if(soil>wall)soil=wall;
-    if(root<soil)root=soil;
-    if(seen)root=clamp(root,prev-6,prev+4);
-    if(root<ground)root=ground;
-    // If the shoulder concealed the trunk, let the rock pass first.
-    // A one-pixel margin prevents a change in road Y from re-arming it.
-    if(root<road && prev>=road-1 && root>wall+7)root=road;
-    *slot=stamp|root;
-    return root-stem[1];
+#include "../build/forest9.h"
+#include "../build/leaves9.h"
+// P10. One permanent page and seven loans in 1D OBJ tile units.
+// The snow bank has a different last page to avoid the 894 pair.
+// No resident data survives a bank change.
+static const u16 layouts10[2][8]={
+{512,560,592,640,672,712,745,886},
+{512,560,592,640,672,712,745,862},
+};
+// Road signs, overhead beam and posts use up to four tiles.
+// Reserve their union on either layout, including the last strip.
+static const u8 protect10[512]={
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,24,24,24,
+16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,
+0,0,0,0,0,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,
+32,32,32,32,32,32,96,96,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,
+64,64,64,64,64,64,64,64,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,128,128,128,128,128,
+128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+};
+// Courses can use the same starting tile for different dimensions.
+// Protect only the selected card, including any subrect of a close-up.
+static const u8 masks10[2][245*5]={
+{
+0,0,0,0,0,4,0,0,0,0,8,16,16,16,0,16,16,16,0,0,0,32,32,0,0,32,32,32,0,0,96,64,64,0,0,
+64,64,0,0,0,0,0,0,0,0,0,0,0,0,0,128,128,128,0,0,128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+8,16,16,0,0,8,16,16,0,0,8,16,16,0,0,8,16,16,0,0,16,16,16,0,0,0,64,64,0,0,32,16,16,0,0,
+32,0,0,0,0,32,0,0,0,0,64,0,0,0,0,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,64,0,0,0,0,32,0,0,0,0,8,16,16,0,0,8,16,16,0,0,32,0,0,0,0,0,128,0,0,0,
+0,0,0,0,0,0,64,0,0,0,128,0,0,0,0,128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+128,0,0,0,0,64,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,16,0,0,0,64,0,0,0,0,64,0,16,0,0,
+128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0,0,32,0,0,0,0,0,0,0,0,0,0,0,0,0,
+128,0,0,0,0,16,0,0,0,0,0,0,0,0,0,16,0,0,0,0,0,0,0,0,0,128,0,0,0,0,0,128,0,0,0,
+128,128,0,0,0,16,16,0,0,0,128,128,0,0,0,128,128,0,0,0,128,128,0,0,0,128,128,0,0,0,128,128,0,0,0,
+128,128,0,0,0,8,8,0,0,0,64,0,0,0,0,0,0,0,0,0,0,128,0,0,0,0,128,0,0,0,64,128,0,0,0,
+128,0,0,0,0,128,0,0,0,0,8,8,0,0,0,0,0,0,0,0,0,128,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,64,128,0,0,0,64,128,0,0,0,128,0,0,0,0,
+128,0,0,0,0,16,16,0,0,0,16,16,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,16,16,0,0,0,
+128,0,0,0,0,64,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,16,16,0,0,0,128,0,0,0,0,
+128,0,0,0,0,128,0,0,0,0,128,16,0,0,0,128,0,16,0,0,0,0,0,0,0,64,0,0,0,0,128,0,0,0,0,
+64,0,0,0,0,64,0,0,0,0,24,0,0,0,0,128,16,0,0,0,0,0,0,0,0,64,0,0,0,0,0,0,0,0,0,
+128,0,0,0,0,0,0,0,0,0,0,128,0,0,0,128,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,
+0,128,0,0,0,128,128,0,0,0,128,128,0,0,0,0,128,0,0,0,0,0,128,0,0,128,16,128,0,0,128,0,128,0,0,
+0,128,0,0,0,0,0,0,0,0,0,0,128,0,0,64,128,0,0,0,0,128,0,0,0,0,128,0,0,0,64,16,0,0,0,
+16,128,0,0,0,0,16,0,0,0,8,8,0,0,0,8,8,0,0,0,8,8,0,0,0,8,8,0,0,0,24,16,0,0,0,
+16,16,0,0,0,16,128,0,0,0,128,128,0,0,0,0,0,128,0,0,128,128,0,0,0,128,128,0,0,0,128,0,128,0,0,
+128,128,0,0,0,0,128,0,0,0,64,128,0,0,0,0,64,0,0,0,0,0,0,0,0,64,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,64,0,0,0,0,16,0,16,0,0,2,16,0,16,0,0,0,16,0,0,4,16,16,0,0,4,16,16,0,0,
+0,16,16,0,0,2,0,32,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,4,0,0,0,0,4,0,0,16,0,
+0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0,0,24,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,
+2,0,0,0,0,0,0,16,0,0,4,0,0,0,0,16,0,0,0,0,0,16,32,0,0,0,4,32,32,0,0,0,0,0,0,
+4,16,0,0,0,0,0,0,0,0,2,16,16,16,0,0,32,0,0,0,0,32,0,0,0,0,32,0,0,0,6,0,32,32,0,
+16,32,32,0,0,0,0,32,0,0,0,0,0,0,0,0,32,0,0,0,0,0,0,0,0,0,0,32,0,0,0,32,32,32,0,
+0,128,0,0,0,0,128,0,0,0,0,32,32,0,0,0,128,0,0,0,4,32,16,16,0,2,32,0,0,0,0,32,0,0,0,
+4,0,32,32,0,0,16,0,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,128,128,0,0,0,32,128,0,0,
+16,32,128,0,0,2,0,32,128,0,0,0,128,0,0,0,0,0,0,0,2,0,0,0,0,0,0,16,0,0,0,0,16,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,4,0,16,0,0,0,0,0,0,0,4,0,0,0,0,16,0,0,0,0,
+},
+{
+0,0,0,0,0,4,0,0,0,0,8,16,16,16,0,16,16,16,0,0,0,32,32,0,0,32,32,32,0,0,96,64,64,0,0,
+64,64,0,0,0,0,0,0,128,0,128,128,0,0,0,128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+8,16,16,0,0,8,16,16,0,0,8,16,16,0,0,8,16,16,0,0,16,16,16,0,0,0,64,64,0,0,32,16,16,0,0,
+32,0,0,0,0,32,0,0,0,0,64,0,0,0,0,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,64,0,0,0,0,32,0,0,0,0,8,16,16,0,0,8,16,16,0,0,32,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,64,0,0,0,128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,128,0,0,0,0,
+0,0,0,0,0,64,0,0,0,0,128,0,0,0,0,0,0,0,0,0,0,16,0,0,0,64,0,0,0,0,64,0,16,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0,0,32,0,0,0,128,0,0,0,0,0,0,0,0,0,
+128,0,0,0,0,16,0,0,0,0,0,0,0,0,0,16,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,
+128,0,0,0,0,16,16,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,8,8,0,0,0,64,0,0,0,0,0,0,0,0,0,128,0,0,0,0,128,0,0,0,0,64,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,8,8,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,
+128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,64,0,0,0,0,64,128,0,0,0,0,0,0,0,0,
+0,0,0,0,0,16,16,0,0,0,16,16,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,16,0,0,0,
+128,0,0,0,0,64,128,0,0,0,0,0,0,0,0,128,0,0,0,0,0,0,0,0,0,16,16,0,0,0,128,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,16,0,0,0,0,0,16,0,0,128,0,0,0,0,64,0,0,0,0,128,0,0,0,0,
+64,0,0,0,0,64,0,0,0,0,24,0,0,0,0,0,16,0,0,0,128,0,0,0,0,64,0,0,0,0,0,0,0,0,0,
+128,0,0,0,0,0,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,
+128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,16,0,0,0,128,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,128,0,0,0,0,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,64,16,0,0,0,
+16,0,0,0,0,0,16,0,0,0,8,8,0,0,0,8,8,0,0,0,8,8,0,0,0,8,8,0,0,0,24,16,0,0,0,
+16,16,0,0,0,16,0,0,0,0,128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,128,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,64,0,0,0,0,128,64,0,0,0,128,0,0,0,0,64,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,64,0,0,0,0,16,128,16,0,0,2,16,128,16,0,0,0,16,0,0,4,16,16,0,0,4,16,16,0,0,
+0,16,16,0,0,2,0,32,0,0,0,0,128,0,0,0,0,0,0,0,4,0,0,0,0,4,0,0,0,0,4,0,0,16,0,
+0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0,0,24,0,0,0,0,0,0,128,0,0,
+0,0,128,0,0,0,0,0,0,0,0,0,128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,128,0,0,
+2,0,0,0,0,0,0,16,0,0,4,0,0,0,0,16,0,0,0,0,0,16,32,0,0,0,4,32,32,0,0,0,0,0,0,
+4,16,0,0,0,0,0,0,0,0,2,16,16,16,0,0,32,0,0,0,0,32,0,0,0,0,32,0,0,0,6,0,32,32,0,
+16,32,32,0,0,0,0,32,0,0,0,0,0,0,0,0,32,0,0,0,0,128,0,0,0,0,128,32,0,0,0,32,32,32,0,
+0,0,0,0,0,0,0,0,0,0,0,32,32,0,0,0,0,0,0,0,4,32,16,16,0,2,32,0,128,0,0,32,0,0,0,
+4,0,32,32,0,0,16,0,0,0,0,128,0,0,0,0,128,0,0,0,0,128,0,0,0,0,0,0,0,0,0,32,0,0,0,
+16,32,0,0,0,2,0,32,0,0,0,128,0,0,0,0,0,0,0,0,2,0,0,128,0,0,0,16,0,0,0,0,16,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,4,0,16,0,0,0,0,0,0,0,4,0,0,0,0,16,0,0,0,0,
+},
+};
+static struct {
+    const u16 *tiles;
+    const u8 *slots;
+    unsigned busy,active,fallback,stored,dirty;
+    u8 resident[8],want[8];
+    int last;
+    const u16 (*ramp)[16];
+    u32 backup[512];
+} forest9 __attribute__((aligned(4),section(".scratch")));
+#define tiles10 (forest9.tiles)
+#define slots10 (forest9.slots)
+static inline unsigned shapeMask10(const Shape *s){
+    _Static_assert(sizeof(Shape)==4,"card stride");
+    return slots10[((__UINTPTR_TYPE__)s-(__UINTPTR_TYPE__)signShapes)>>2];
+}
+static inline void protectTile10(unsigned attr){
+    forest9.busy|=protect10[attr&511];
+}
+static HILL_ROM void forestLoad8(void){
+    int key=(courseId&~1)+night;
+    forest9.tiles=layouts10[courseId>=16];
+    forest9.slots=masks10[courseId>=16];
+    forest9.ramp=shades9[key<16?2*key+(rainMode!=0):key+16];
+    for(int i=0;i<8;i++)forest9.resident[i]=255;
+    forest9.last=-100;
+    forest9.busy=forest9.active=forest9.fallback=forest9.stored=forest9.dirty=0;
+    dma(objectImage+1536,forest9.backup,2048);
+    // After loadWorld, neither the gauge nor the rival canvas uses this tail.
+    _Static_assert(sizeof(objectImage)>=14336,"foliage backup");
+    dma(objectImage+4096,objectImage+13312,1024);
+    // Road DMA is complete. Pose30 uses the first 4 KiB in menus
+    // only. Replay, ghost capture and the RFU audio cache start at +4096.
+    for(int i=4;i<8;i++)
+        dma(objectImage+32*(tiles10[i]-512),roadImage+1024*(i-4),1024);
+}
+static HILL_ROM void postForest9(void){
+    // A tree is culled before it can enter the same palette again.
+    // Each fixed group spans 36 metres and the visible range is 70 m.
+    // Consecutive RGB555 gradients differ by at most 1 per channel.
+    int at=car.s>>12;
+    int first=((unsigned)(at+15)*58255u)>>21;
+    int dist=(at-(frontView?0:5))>>1;
+    int key=(first<<16)+(dist+4);
+    if(key!=forest9.last){
+        int diff=key-forest9.last;
+        forest9.last=key;
+        int z=first*18-4-dist;
+        for(int i=0;i<3;i++,z+=18){
+            // Most of the time only the centre group changes its ramp.
+            if(diff==1 && (unsigned)z>=24)continue;
+            const u16 *p=forest9.ramp[clamp(z,0,24)];
+            // OBJ colours 48, 64 and 176 also shade the 8bpp rival.
+            // DMA3 in halfword mode skips transparent entry 0 of each
+            // 4bpp tree bank even when the rival only updates its tires.
+            volatile u32 *d=(volatile u32*)0x040000d4;
+            d[0]=(u32)(p+1);
+            d[1]=0x05000202u+(tone9[first+i]>>7);
+            d[2]=0x8000000fu;
+            __asm__ volatile("nop\n nop\n nop":::"memory");
+        }
+    }
+    // Restore a borrowed page before any ordinary sprite reads it.
+    // A page can remain cached for as long as no static user needs it.
+    unsigned pending=forest9.dirty | (forest9.stored&forest9.busy);
+    forest9.dirty=0;
+    for(int i=0;pending;++i,pending>>=1){
+        if(!(pending&1))continue;
+        unsigned bit=1u<<i;
+        unsigned code=(forest9.active&bit)?forest9.want[i]:255;
+        if(code==forest9.resident[i])continue;
+        const void *p;
+        if(code!=255){
+            p=leafTex9[code];forest9.stored|=bit;
+        }else{
+            if(i>=4)p=roadImage+1024*(i-4);
+            else if(i==3)p=objectImage+13312;
+            else p=forest9.backup+256*(i-1);
+            forest9.stored&=~bit;
+        }
+        forest9.resident[i]=code;
+        dma(p,VR(0x10000+32*tiles10[i]),1024);
+    }
 }

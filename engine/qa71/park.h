@@ -7,7 +7,6 @@
 // when adjoining frames have different numbers of foreground objects.
 // limits.py verifies slot uniqueness in each camera's visible depth.
 static u32 hold71[64];
-static u8 pendingCar71[116];
 static inline u32 stamp71(void){
     return ((u32)frame<<6) | (courseId<<1) | frontView;
 }
@@ -45,5 +44,5 @@ static __attribute__((noinline)) void parked71(int type,int x,int foot,int heigh
     Obj *o=obj+items++;
     o->a=((foot-h-bottom)&255)|0x4300;
     o->b=((x-w-flip)&511)|(h==16?0x8000:0);
-    o->c=s->attr;
+    o->c=s->attr;forest9.busy|=shapeMask10(s);
 }
