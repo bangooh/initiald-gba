@@ -1,7 +1,14 @@
 Initial D GBA 0.8.4 | Bangoo
-ROM Builder • Chase view and roadside scenery
+ROM Builder • Headlight and course info hotfix
 
-Extract the whole ZIP. Open the program for your system.
+Already using v0.8.4? Download the ZIP again and extract it into a new folder.
+Look for “Hotfix” when the app opens. The game version and filenames are unchanged.
+Back up your .sav before switching. Save the new ROM to a different folder or use a new name.
+Headlights now follow the road edges through bends and over hills.
+Press START in a solo race to see the mode, course and direction. In Practice, you can also
+see the section number. Set TELEMETRY to ON to keep these details visible while driving.
+
+Open the program for your system after extraction.
 Windows 10/11 x64    Windows/InitialDRomBuilder-0.8.4.exe
 macOS 12 or newer    macOS/Initial D GBA ROM Builder.app (Apple silicon and Intel)
 
@@ -16,14 +23,14 @@ never replaces existing files, and does not run the restored ROM. Allow 40 MiB o
 
 The supported 236,940,011-byte image must match the entire expected SHA-256.
 GD SHA-256    9be8db03c0f75415373937545786ac6f6b9d12627f0f0584ff9f2f5cd414cf8e
-ROM SHA-256   3f46745d13f25153f41d8ce06df6a0344500cd484896b05c9f2f694773bdab25
+ROM SHA-256   f55f2a8cf60f19373bb7d423c30afc31eefccb703160f1309645dc7ae33e1323
 
 In chase view, the game now uses 3D projection to keep all 35 rival cars in proportion
 as the car or camera turns. This update also fixes flickering body colors and gaps
 along the edges of cars. Roadside objects follow the shoulders and slopes more closely.
 Look for revised terrain, retaining walls, wire fences and higher-resolution trees.
 
-For Link Battles over a cable or wireless adapters, use v0.8.4 on both systems.
+For Link Battles over a cable or wireless adapters, use the same v0.8.4 hotfix build on both systems.
 New cards start with HILLS NORMAL and HILL SPEED ON.
 Existing cards keep their settings. Cards without stored preferences start with HILL SPEED OFF.
 Change HILL SPEED under CARD OPTIONS. Press A to save or B to cancel.

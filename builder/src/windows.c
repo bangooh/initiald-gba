@@ -217,7 +217,7 @@ int WINAPI wWinMain(HINSTANCE current,HINSTANCE previous,LPWSTR command,int show
         CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,NULL,NULL,instance,NULL);
     if (!window) return 1;
     control(L"STATIC",L"INITIAL D GBA ROM BUILDER",0,28,22,680,36,0,heading_font);
-    control(L"STATIC",L"v 0.8.4     |     Chase view and terrain     |     Windows x64     |     Offline",0,30,62,680,22,0,body_font);
+    control(L"STATIC",L"v0.8.4 Hotfix     |     Headlights and course info     |     Windows x64     |     Offline",0,30,62,680,22,0,body_font);
     control(L"STATIC",L"Choose your original gds-0033.chd (236,940,011 bytes).\r\n"
         L"The builder checks the entire image before restoring the included encrypted ROM.",0,30,99,680,48,0,body_font);
     control(L"STATIC",L"1   ORIGINAL GD IMAGE",0,30,163,660,20,0,small_font);

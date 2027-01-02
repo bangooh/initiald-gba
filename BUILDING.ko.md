@@ -67,7 +67,7 @@ python3 -B build_pc.py ../reimagined-pc ../tour-r75
 | `verification.json` | PC 입력 묶음별 해시, 변환 단계, 링크 검사 결과 |
 | `Tour/` | 이 빌드에서 생성한 중간 파일 |
 
-**`main`에서 빌드한 ROM의 SHA-256**은 `3f46745d13f25153f41d8ce06df6a0344500cd484896b05c9f2f694773bdab25`입니다.
+**`main`에서 빌드한 ROM의 SHA-256**은 `f55f2a8cf60f19373bb7d423c30afc31eefccb703160f1309645dc7ae33e1323`입니다.
 
 ## 검증 방식
 

@@ -5,7 +5,7 @@ on run arguments
         activate
         set dialogStep to item 1 of arguments
         if dialogStep is "choose" then
-            set intro to "Initial D for Game Boy Advance" & return & "v 0.8.4 · Chase view and terrain · 32 MiB" & return & return & "Unofficial fan project by Bangoo." & return & "Select your language / 언어 선택"
+            set intro to "Initial D for Game Boy Advance" & return & "v0.8.4 Hotfix · 32 MiB" & return & return & "Unofficial fan project by Bangoo." & return & "Select your language / 언어 선택"
             set languageChoice to button returned of (display dialog intro with title appTitle buttons {"Cancel", "English", "한국어"} default button "한국어" cancel button "Cancel")
             if languageChoice is "한국어" then
                 set langCode to "ko"

@@ -32,14 +32,29 @@ static void arrow(int kind,int approach){
         number(28-count,6,approach,count,WHITE);label(28,6,"M",WHITE);
     }
 }
+// Reuse the exact route selected for this race, including a rival's forced
+// direction. The menu slot is not a course ID. The longest line takes 20 tiles.
+static HILL_ROM void raceInfo84(int x,int y){
+    const char *mode;
+    if(mode19==ATTACK){
+        mode=stage?"PRACTICE":timedMode==LIMIT_DRIVE?"TIME ATTACK":"FREE RUN";
+        if(stage)digit(x+9,y,stage,WHITE);
+    }else if(mode19==QUICK)mode="QUICK BATTLE";
+    else if(mode19==STREET)mode="LEGEND";
+    else mode=arcadeTitle();
+    label(x,y,mode,AMBER);
+    label(x,y+1,ACTIVE.name,WHITE);
+    label(x+12,y+1,ACTIVE.direction,AMBER);
+}
 static void hud(void){
+    int keepInfo=0;
 #if defined(DUSK_LAYOUT) || defined(SUMMIT_TILES)
     // While RUN is active the map indices only change for GO and the
     // sector extension. The clock, speed and tach tiles still update.
     static int cached;
     mapDirty=1;
     int count=stage?0:sector;
-    int layout=state!=RUN||debug?0:tick<60?1:
+    int layout=state!=RUN?0:debug?-1:tick<60?1:
         gateClock.life?2:3;
     // Leaving GO in a race changes just its 12x4 map rectangle.
     // It never overlaps v3Draw's instruments, and layout 3 has no sector
@@ -53,15 +68,18 @@ static void hud(void){
         v3Instruments(count);
         return;
     }
-    if(layout && layout==cached){
+    if(layout>0 && layout==cached){
         mapDirty=0;
         nextSignal=layout==1?24:layout==2?26:-1;
         v3Instruments(count);
         return;
     }
+    // During consecutive telemetry frames, the route and mode stay fixed.
+    // Time, sector, distance and the progress bar are overwritten below.
+    keepInfo=layout<0 && cached==layout;
     cached=layout;
 #endif
-    for(int i=0;i<640;i++)map[i]=128;
+    for(int i=keepInfo?3*32:0;i<640;i++)map[i]=128;
 #ifdef DUSK_TA
     prepareSignal();
     if(state==RESULT)return;
@@ -107,8 +125,9 @@ static void hud(void){
     }
 #endif
     if(state==PAUSE){
-        panel(4,3,22,14);
-        label(7,4,"PAUSE",AMBER);clockText(17,4,car.frames,WHITE);
+        panel(4,1,22,16);
+        label(5,2,"PAUSE",AMBER);clockText(17,2,car.frames,WHITE);
+        raceInfo84(5,3);
         if(retire27){
             label(6,6,"END THIS RACE?",AMBER);
             label(6,7,"COUNTS AS A LOSS",WHITE);
@@ -166,6 +185,11 @@ static void hud(void){
     if(CUE_AT(m).direction && CUE_AT(m).metres<=endAt-m)arrow(CUE_AT(m).direction,CUE_AT(m).metres);
     if(car.contact>10)label(11,5," CONTACT ",AMBER);
     if(debug && state==RUN){
+        if(!keepInfo){
+            // The progress bar starts at column 18 on row 1. Row 2 is free.
+            panel(0,1,18,2);
+            raceInfo84(1,1);
+        }
         int values[3]={car.path,car.slip,car.rack};
         label(0,3," PATH ",WHITE);label(0,4," SLIP ",WHITE);label(0,5," RACK ",WHITE);
         for(int j=0;j<3;j++){

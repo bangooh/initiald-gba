@@ -2,6 +2,16 @@
 
 [한국어](#v084-한국어) · [Build guide](BUILDING.md) · [빌드 안내](BUILDING.ko.md)
 
+## v0.8.4 hotfix
+
+- Fixed a sharp cutoff in the headlight beam on sloping bends in chase and bumper views ([#6](https://github.com/bangooh/initiald-gba/issues/6)). Each scanline uses the road’s projected edges. The beam angle stays at 54°.
+- The pause menu and telemetry now show the mode, course and direction of the current race. Practice also shows the section number. In a solo race, press **START** and turn **TELEMETRY** on to keep the details visible.
+- Version and filename stay the same. Use the current source on `main` or download the updated Rom Generator again. For link play, use the same hotfix build on both systems.
+
+- 리어뷰와 범퍼뷰에서 경사진 코너를 지날 때 헤드라이트가 도중에 잘리는 문제를 수정했습니다. 기존 54° 조사각을 유지하고 도로를 그릴 때 계산한 좌우 경계를 빛에도 적용했습니다.
+- 일시정지 메뉴와 텔레메트리에 현재 게임 모드, 코스명, 주행 방향을 추가했습니다. 연습 모드에서는 구간 번호도 표시합니다. 1인 주행 중 **START**로 일시정지하고 **TELEMETRY**를 켜면 주행 중에도 확인할 수 있습니다.
+- 버전과 파일명은 그대로입니다. `main`에서 빌드하거나 업데이트한 Rom Generator를 다시 받으세요. 링크 대전 시 양쪽 모두 같은 핫픽스 빌드를 사용하세요.
+
 ## v0.8.4 English
 
 Watch the car in the next lane as you turn into a hairpin. In chase view, all 35 rivals now change size with the camera angle, their heading, distance and position across the road.
@@ -26,15 +36,17 @@ Use v0.8.4 on both systems for Link Battle. Back up your save and start the new 
 
 ## v0.8.4 verification
 
+- Hotfix in mGBA 0.10.5. At 6,000 controlled night positions across 18 routes in both views, the headlight window matched the projected shoulders on all 325,733 active scanlines. The pause and telemetry checks passed 92 times over 23 solo starts in five modes. The solo timing counters totaled 7 late updates, all on Myogi Reverse at night, down from 15 across the same tests on the original build.
+- 핫픽스의 야간 조명은 18개 경로와 두 시점에서 위치를 지정해 6,000회 측정했습니다. 빛을 그린 325,733개 화면 줄 모두에서 조명 경계와 도로 경계가 일치했습니다. 5개 모드에서 23회 기동해 일시정지와 텔레메트리 표시 검사 92건을 통과했습니다. 이 시험에서 1인 주행 지연 카운터 합계는 기존 15회에서 7회로 줄었습니다. 남은 7회는 모두 묘기 역방향 야간에서 발생했습니다.
 - mGBA 0.10.5 simulated wireless, 62 course and weather configurations across three elevation settings. All 186 start, view-switch and cancel tests passed. No missed ticks across 209,436 device ticks and no repeated frames in 140,988 consecutive moving-screen pairs.
-- These tests end at tick 560. In a separate Akagi ER34 solo Quick Battle, the timing counter flagged 29 late updates over 2,300 frames. A rival near the bottom of the screen can briefly retain an earlier angle. Physical GBA and adapter testing remains open.
-- 모의 무선 대전 186조건에서 출발, 시점 전환, 560틱 취소와 종료를 확인했습니다. 대전 중 누락과 동일 화면 반복은 없었습니다. 별도 아카기 ER34 단독 퀵 배틀에서는 2,300프레임 중 지연 카운터가 29회 증가했습니다. 화면 하단에서 상대차 각도 전환이 잠시 늦어질 수 있습니다. 실기와 실제 어댑터는 미검증입니다.
+- These tests end at tick 560. In an Akagi ER34 solo Quick Battle on the original v0.8.4 build, the timing counter flagged 29 late updates over 2,300 frames. A rival near the bottom of the screen can briefly retain an earlier angle. Physical GBA and adapter testing remains open.
+- 모의 무선 대전 186조건에서 출발, 시점 전환, 560틱 취소와 종료를 확인했습니다. 대전 중 누락과 동일 화면 반복은 없었습니다. 첫 v0.8.4 빌드의 아카기 ER34 단독 퀵 배틀에서는 2,300프레임 중 지연 카운터가 29회 증가했습니다. 화면 하단에서 상대차 각도 전환이 잠시 늦어질 수 있습니다. 실기와 실제 어댑터는 미검증입니다.
 - The shared builder passed 28 Linux integration checks. The Windows x64 and universal macOS packages passed static checks. Native GUI launches were not tested.
 
-`InitialD-GBA-v0.8.4.gba` · 32 MiB · SHA-256
+**v0.8.4 hotfix** · `InitialD-GBA-v0.8.4.gba` · 32 MiB · SHA-256
 
 ```text
-3f46745d13f25153f41d8ce06df6a0344500cd484896b05c9f2f694773bdab25
+f55f2a8cf60f19373bb7d423c30afc31eefccb703160f1309645dc7ae33e1323
 ```
 
 Source and build tools only. Supply your own game data. / 소스와 빌드 도구만 공개합니다. 원본 게임 자료는 직접 준비하세요.

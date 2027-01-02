@@ -17,6 +17,7 @@ for name in names:
     assert res['files2'][name]['hash']==res['files'][name]==hashlib.sha1(content).digest()
 assert (root/'Resources/Builder.applescript').read_bytes()==Path('resources/Builder.applescript').read_bytes()
 script = (root/'Resources/Builder.applescript').read_text()
+assert 'v0.8.4 Hotfix' in script
 assert 'ROM Builder 0.8.4' in script and 'InitialD-GBA-v0.8.4.gba' in script
 assert info==Path('resources/Info.plist').read_bytes()
 binary = root/'MacOS'/plist['CFBundleExecutable']

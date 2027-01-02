@@ -36,6 +36,7 @@ assert all(results[k].encode() in data for k in ('rom_sha256','gd_sha256'))
 assert data.count(package)==1
 for token in ['GetOpenFileNameW','GetSaveFileNameW','MessageBoxW','gds-0033.chd','MoveFileExW','ReadFile','WriteFile']:
     assert token.encode() in data,token
+assert 'v0.8.4 Hotfix'.encode('utf-16-le') in data
 assert 'Initial D GBA ROM Builder 0.8.4'.encode('utf-16-le') in data
 assert 'InitialD-GBA-v0.8.4.gba'.encode('utf-16-le') in data
 libs=re.findall('DLL Name: (.*)',subprocess.check_output(['objdump','-p',exe],text=True))

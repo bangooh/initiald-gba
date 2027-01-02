@@ -100,31 +100,137 @@ static __attribute__((noinline)) void aim11(void){
     beamPage=dir+129*frontView;
 
 }
+#if defined(R22_PROJECT_RAILS) && defined(__arm__) && !defined(__thumb__)
+#define ARM_BEAM_ROWS 1
+// The two EWRAM shoulder reads are on the critical path for night link
+// races. Keep the row pointers, lens and camera in registers across lines.
+typedef struct {
+    const i16 (*beam)[3];
+    u16 *win;
+    u32 *bg;
+    const u8 *row;
+    int y;
+    const i16 *scale;
+    const int *edge;
+    int cam,dx;
+} BeamPass;
+_Static_assert(sizeof(BeamPass)==36 && sizeof(verge[0])==384,"ARM beam row layout");
+static FAST __attribute__((naked)) int beamPass(const BeamPass *data){
+    __asm__ volatile(
+        "push {r4-r11,lr}\n"
+        "ldm r0,{r0-r8}\n"
+        "1:\n"
+        // High byte of hillRow gives the flat road row on this scanline.
+        "ldrb r9,[r3],#2\n"
+        "add r10,r9,r9,lsl #1\n"
+        "add r10,r0,r10,lsl #1\n"
+        "ldrh r11,[r10]\n"
+        "cmp r11,#0\n"
+        "beq 4f\n"
+        // Round each shoulder independently before clipping to WIN0.
+        "add r12,r6,r9,lsl #2\n"
+        "ldr lr,[r12,#384]\n"
+        "ldr r12,[r12]\n"
+        "add r12,r12,#128\n"
+        "movs r12,r12,asr #8\n"
+        "movmi r12,#0\n"
+        "add lr,lr,#128\n"
+        "mov lr,lr,asr #8\n"
+        "cmp lr,#240\n"
+        "movgt lr,#240\n"
+        "cmp r12,lr\n"
+        "bge 5f\n"
+        "orr r12,lr,r12,lsl #8\n"
+        // Center relative to x=120, using the original beam aim and fade.
+        "ldrsh lr,[r10,#4]\n"
+        "mul r10,lr,r7\n"
+        "add r9,r5,r9,lsl #1\n"
+        "ldrsh lr,[r9]\n"
+        "mul r9,lr,r8\n"
+        "add r9,r9,#524288\n"
+        "mov r9,r9,asr #20\n"
+        "sub r9,r9,r10,asr #8\n"
+        "add r10,r9,#216\n"
+        "cmp r10,#432\n"
+        "bhi 5f\n"
+        // Pack the two scroll offsets and advance the DMA destinations.
+        "rsb r9,r9,#136\n"
+        "mov r9,r9,lsl #23\n"
+        "add r11,r11,#63\n"
+        "sub r11,r11,r4\n"
+        "and r11,r11,#255\n"
+        "mov r11,r11,lsl #16\n"
+        "orr r11,r11,r9,lsr #23\n"
+        "2:\n"
+        "strh r12,[r1],#2\n"
+        "str r11,[r2],#4\n"
+        "add r4,r4,#1\n"
+        "cmp r4,#160\n"
+        "blt 1b\n"
+        "3:\n"
+        "mov r0,r4\n"
+        "pop {r4-r11,lr}\n"
+        "bx lr\n"
+        // Both tables have a dark prefix. Only the rear lens has a tail.
+        "4:\n"
+        "cmp r9,#40\n"
+        "bgt 3b\n"
+        "ldr r10,=lampLine\n"
+        "add r9,r4,#1\n"
+        "str r9,[r10]\n"
+        "5:\n"
+        "mov r12,#0\n"
+        "rsb r11,r4,#63\n"
+        "and r11,r11,#255\n"
+        "mov r11,r11,lsl #16\n"
+        "b 2b\n"
+    );
+}
+#endif
 static FAST void headlamps(int cam,int lateral){
     u32 *bg=lighting[bank];
     u16 *win=beamWindow[bank];
     aim11();
     int skyline=horizon+1+hillTop;
-    lampLine=0;
     scrollSky33(skyline);
+#ifdef ARM_BEAM_ROWS
+    int h=horizon+1;
+    const BeamPass pass={
+        beamRows27,win+skyline,bg+skyline,(const u8 *)(hillRow+HILL_UP+hillTop)+1,
+        skyline,visualScale+h-VERGE_TOP,verge[0]+(h-64),cam,car.x-lateral
+    };
+    lampLine=skyline;
+    int y=beamPass(&pass);
+    if(y<160)clearTailW5(y);
+#else
+    int first=0;
     for(int y=skyline;y<160;y++){
         int r=hillRow[y-horizon-1+HILL_UP]>>8; // flat road row on this line
         int sc=visualScale[r+horizon+1-VERGE_TOP];
         const i16 *z=beamRows27[r];
         int cap=z[0];
-        int span=z[1];
         int fade=z[2];
-        if(!cap){if(r>40){clearTailW5(y);return;}win[y]=0;bg[y]=(u32)((63-y)&255)<<16;continue;}
-        if(!lampLine)lampLine=y;
+        if(!cap){if(r>40){clearTailW5(y);break;}win[y]=0;bg[y]=(u32)((63-y)&255)<<16;continue;}
+        if(!first)first=y;
         int center=120+(((car.x-lateral)*sc+524288)>>20);
         center-=(fade*cam)>>8;
         // The sampled row already includes the oblique rotation of both
         // light lobes in road space. End caps rotate with the car too.
+#ifdef R22_PROJECT_RAILS
+        // Use the same projected shoulders as the road on this hill row.
+        // A bend can widen one side well past the nominal 4.75 m.
+        int j=r+horizon+1-64;
+        int left=(verge[0][j]+128)>>8;
+        int right=(verge[1][j]+128)>>8;
+        if(left<0)left=0;
+        if(right>240)right=240;
+#else
+        int span=z[1];
         int cx=visualX[r+horizon+1-VERGE_TOP]>>8;
-        // If the interval misses the display, left >= right also rejects
-        // it before either endpoint reaches the hardware window register.
         int left=cx-span>0?cx-span:0;
         int right=cx+span<240?cx+span:240;
+#endif
+        // Reject off-screen intervals before packing the window register.
         if(left>=right || center< -96 || center>336){
             win[y]=0;bg[y]=(u32)((63-y)&255)<<16;
         }else{
@@ -132,6 +238,8 @@ static FAST void headlamps(int cam,int lateral){
             bg[y]=((256-center)&511)|(((63+cap-y)&255)<<16);
         }
     }
+    lampLine=first;
+#endif
 }
 enum { SKY_BG1=0x580b, BEAM_BG1=0x580a, NIGHT_DISPLAY=0x7741 };
 #define LAMP_VECTOR (*(volatile u32*)0x03007ffc)

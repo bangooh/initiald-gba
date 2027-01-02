@@ -29,7 +29,7 @@ def digest(buf):
 results = json.loads((build / "results.json").read_text())
 assert results["passed"] == len(results["tests"]) >= 28
 assert {"app-version", "previous-package-version", "concurrent-save"} <= {case["name"] for case in results["tests"]}
-assert results["rom_sha256"] == "3f46745d13f25153f41d8ce06df6a0344500cd484896b05c9f2f694773bdab25"
+assert results["rom_sha256"] == "f55f2a8cf60f19373bb7d423c30afc31eefccb703160f1309645dc7ae33e1323"
 assert results["gd_sha256"] == "9be8db03c0f75415373937545786ac6f6b9d12627f0f0584ff9f2f5cd414cf8e"
 for platform_name in ("win", "mac"):
     check = subprocess.check_output([sys.executable, "-B", f"tests/{platform_name}_check.py"], cwd=root)
